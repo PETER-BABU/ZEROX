@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — FINAL ULTIMATE EDITION v5
+NADEEM WHATSAPP PAIRING & BULK SENDER — FINAL ULTIMATE EDITION v6
 UPDATES:
-  ✅ TOOL OPEN KARTE HI MAIN MENU DIKHHE (4 OPTIONS):
-       1. PAIRING CODE
-       2. TARGET NUMBER
-       3. TARGET GROUP
-       4. RECONNECT
-  ✅ PAIRING SETUP BOX REMOVED — CLEAN SINGLE INPUT LINE
-  ✅ CONNECT HONE KE BAAD CONNECTION / TASK STATUS LINES DISPLAY SE CLEAR
-  ✅ RECONNECT OPTION — AUTO LOGIN SAVED SESSION + USER WHATSAPP NAME SHOW
-  ✅ FILE SELECT KARNE PE BROWSER NAME/TYPE-SIZE BOX HATA HUA
-  ✅ GROUP SELECT KARNE PE "YOUR WHATSAPP GROUPS" BOX HATA HUA
-  ✅ MAIN MENU BOX SELECT KARNE PE HATA HUA
-  ✅ HAR INPUT LINE BANNER KE NICHE CLEAN SINGLE LINE
+  ✅ BANNER KABHI NAHI HATEGA (TOP BANNER PERMANENTLY VISIBLE)
+  ✅ MAIN MENU COMPACT & CHOTA
+  ✅ ONLY 3 OPTIONS: 1. PAIRING CODE, 2. TARGET NUMBER, 3. TARGET GROUP
+  ✅ RECONNECT OPTION REMOVED (SAVED SESSION AUTO-CONNECT SUPPORT)
+  ✅ SENDING TEXT COLOUR GREEN
+  ✅ FILE SELECT KARNE PE BROWSER BOX CLEAR
+  ✅ GROUP SELECT KARNE PE "YOUR WHATSAPP GROUPS" BOX CLEAR
+  ✅ MAIN MENU SELECT KARNE PE MENU BOX CLEAR (BANNER STAYS)
+  ✅ PAIRING/CONNECT LOGS CONNECT HONE KE BAAD DISPLAY SE CLEAR
+  ✅ CONNECTED USER KA WHATSAPP NAME + NUMBER BANNER ME DIKHHE
   ✅ ERROR AUTO SKIP (CRASH NAHI HOGA)
 """
 
@@ -60,8 +58,8 @@ try:
 except Exception:
     TERM_W = 54
 
-BOX_WIDTH = max(40, min(TERM_W - 2, 66))
-MENU_WIDTH = max(40, min(BOX_WIDTH, 50))
+BOX_WIDTH = max(38, min(TERM_W - 2, 62))
+MENU_WIDTH = max(32, min(BOX_WIDTH, 38))
 console = Console(width=TERM_W)
 
 LINE = "─" * BOX_WIDTH
@@ -81,10 +79,7 @@ def make_panel(content, border_style="bright_cyan", title=None, width=None):
     return Panel(content,
                  title=f"[bold bright_yellow]{title}[/bold bright_yellow]" if title else None,
                  border_style=border_style, width=width or BOX_WIDTH,
-                 padding=(1, 2), expand=False)
-
-def make_menu_panel(content, border_style="bright_magenta", title=None):
-    return make_panel(content, border_style=border_style, title=title, width=MENU_WIDTH)
+                 padding=(0, 1), expand=False)
 
 def make_table(title, columns, rows, width=None):
     table = Table(title=f"[bold bright_yellow]{title}[/bold bright_yellow]" if title else None,
@@ -97,7 +92,6 @@ def make_table(title, columns, rows, width=None):
     return table
 
 def clear_last_lines(n):
-    """Move cursor up N lines and clear them."""
     try:
         if n > 0:
             sys.stdout.write(f"\033[{n}F")
@@ -107,7 +101,6 @@ def clear_last_lines(n):
         pass
 
 def capture_and_print(renderable):
-    """Print via Rich and return number of terminal lines printed."""
     try:
         with console.capture() as cap:
             console.print(renderable)
@@ -118,69 +111,60 @@ def capture_and_print(renderable):
     except Exception:
         return 0
 
-def clean_screen_top(profile_name="", profile_num=""):
-    """Clear all connection/task log lines from display and show clean header."""
+# ============================================================
+# 3. PERMANENT BANNER (NEVER REMOVED)
+# ============================================================
+BANNER_LINES = 0
+
+def print_banner(profile_name="", profile_num="", status_text=""):
+    global BANNER_LINES
+    if BANNER_LINES > 0:
+        clear_last_lines(BANNER_LINES)
+
+    lines = 0
     try:
-        os.system("clear")
+        sys.stdout.write("\n")
+        lines += 1
+
+        t1 = "⚡ NADEEM WHATSAPP BULK SENDER ⚡"
+        t2 = "✦ ULTRA EDITION ✦"
+
+        with console.capture() as cap:
+            console.print(Align.center(Text(t1, style="bold bright_magenta")))
+            console.print(Align.center(Text(t2, style="bold bright_cyan")))
+            if profile_name or profile_num:
+                st = f"👤 CONNECTED: {profile_name or 'WHATSAPP USER'}  •  📱 {profile_num or ''}".strip()
+                console.print(Align.center(Text(st, style="bold bright_green")))
+            elif status_text:
+                console.print(Align.center(Text(status_text, style="bold bright_yellow")))
+            else:
+                console.print(Align.center(Text("👤 NOT PAIRED • SELECT 1 TO PAIR", style="bold bright_yellow")))
+        out = cap.get()
+        sys.stdout.write(out)
+        lines += out.count("\n")
+
+        with console.capture() as cap2:
+            console.print(f"[bold bright_magenta]{DLINE}[/bold bright_magenta]")
+        out2 = cap2.get()
+        sys.stdout.write(out2)
+        lines += out2.count("\n")
+
+        sys.stdout.write("\n")
+        lines += 1
+        sys.stdout.flush()
+
+        BANNER_LINES = lines
     except Exception:
         pass
-    print()
-    console.print(Align.center(Text("⚡ NADEEM WHATSAPP BULK SENDER ⚡", style="bold bright_magenta")))
-    console.print(Align.center(Text("✦ ULTRA EDITION ✦", style="bold bright_cyan")))
-    if profile_name or profile_num:
-        console.print(Align.center(
-            Text(f"👤 CONNECTED: {profile_name or 'WHATSAPP USER'}  •  📱 {profile_num or ''}".strip(),
-                 style="bold bright_green")
-        ))
-    dline()
-    print()
-
-# ============================================================
-# 3. LOGO
-# ============================================================
-NADEEM_LOGO = [
-    r" _          _______       ______   _______       _______    _______ ",
-    r"( (    /|  (  ___  )     (  __  \ (  ____ \     (  ____ \  (       )",
-    r"|  \  ( |  | (   ) |     | (  \  )| (    \/     | (    \/  | () () |",
-    r"|   \ | |  | (___) |     | |   ) || (__         | (__      | || || |",
-    r"| (\ \) |  |  ___  |     | |   | ||  __)        |  __)     | |(_)| |",
-    r"| | \   |  | (   ) |     | |   ) || (           | (        | |   | |",
-    r"| )  \  |  | )   ( |     | (__/  )| (____/\     | (____/\  | )   ( |",
-    r"|/    )_)  |/     \|     (______/ (_______/     (_______/  |/     \|",
-]
-
-RAINBOW = [
-    Fore.RED, Fore.YELLOW, Fore.GREEN, Fore.CYAN,
-    Fore.BLUE, Fore.MAGENTA, Fore.LIGHTRED_EX, Fore.LIGHTCYAN_EX,
-]
-
-def show_logo():
-    try:
-        os.system("clear")
-    except Exception:
-        pass
-    print()
-    for line, color in zip(NADEEM_LOGO, RAINBOW):
-        for ch in line:
-            sys.stdout.write(color + Style.BRIGHT + ch + Style.RESET_ALL)
-            sys.stdout.flush()
-            time.sleep(0.0005)
-        print()
-    print()
-    console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
-    console.print(Align.center(Text("✦ POWERED BY NADEEM • ULTRA EDITION ✦", style="bold bright_cyan")))
-    dline()
-    print()
-    time.sleep(0.2)
 
 # ============================================================
 # 4. ANIMATIONS
 # ============================================================
-def loading_bar(msg, dur=0.9):
+def loading_bar(msg, dur=0.8):
     msg = msg.upper()
     try:
-        with Progress(SpinnerColumn(style="bright_magenta"),
-                      TextColumn("[bold bright_cyan]{task.description}"),
+        with Progress(SpinnerColumn(style="bright_green"),
+                      TextColumn("[bold bright_green]{task.description}"),
                       BarColumn(bar_width=None, complete_style="bright_green", finished_style="bright_green"),
                       TimeElapsedColumn(), transient=True, console=console) as prog:
             prog.add_task(msg, total=None)
@@ -188,21 +172,21 @@ def loading_bar(msg, dur=0.9):
     except Exception:
         time.sleep(dur)
 
-def neon_spinner(msg, dur=1.0):
+def neon_spinner(msg, dur=0.9):
     msg = msg.upper()
     frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
     end = time.time() + dur
     i = 0
     while time.time() < end:
         try:
-            sys.stdout.write(f"\r{Fore.LIGHTCYAN_EX}{frames[i % len(frames)]}{Style.RESET_ALL} {Fore.LIGHTYELLOW_EX}{msg}{Style.RESET_ALL}")
+            sys.stdout.write(f"\r{Fore.LIGHTGREEN_EX}{frames[i % len(frames)]}{Style.RESET_ALL} {Fore.GREEN}{msg}{Style.RESET_ALL}")
             sys.stdout.flush()
         except Exception:
             pass
         i += 1
-        time.sleep(0.08)
+        time.sleep(0.07)
     try:
-        sys.stdout.write("\r" + " " * (len(msg) + 12) + "\r")
+        sys.stdout.write("\r" + " " * (len(msg) + 14) + "\r")
         sys.stdout.flush()
     except Exception:
         pass
@@ -211,7 +195,7 @@ async def send_with_animation(client, jid, full_text, media_path, media_type, mi
     spin = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
     for i in range(8):
         try:
-            sys.stdout.write(f"\r{Fore.LIGHTCYAN_EX}{spin[i % 10]}  SENDING {tag}...{Style.RESET_ALL}")
+            sys.stdout.write(f"\r{Fore.LIGHTGREEN_EX}{spin[i % 10]}  SENDING {tag}...{Style.RESET_ALL}")
             sys.stdout.flush()
             await asyncio.sleep(0.04)
         except Exception:
@@ -221,11 +205,13 @@ async def send_with_animation(client, jid, full_text, media_path, media_type, mi
         sys.stdout.flush()
     except Exception:
         pass
+
     success = await send_message_raw(client, jid, full_text, media_path, media_type, mime)
+
     try:
         if success:
             for f in ["●", "◉", "◎", "●"]:
-                sys.stdout.write(f"\r{Fore.LIGHTGREEN_EX}✅ DELIVERED {tag} {f}{Style.RESET_ALL}")
+                sys.stdout.write(f"\r{Fore.GREEN}✅ DELIVERED {tag} {f}{Style.RESET_ALL}")
                 sys.stdout.flush()
                 await asyncio.sleep(0.04)
             sys.stdout.write("\r" + " " * 60 + "\r")
@@ -238,7 +224,7 @@ async def send_with_animation(client, jid, full_text, media_path, media_type, mi
     return success
 
 # ============================================================
-# 5. INPUT HELPERS (SINGLE CLEAN LINES — NO BOX)
+# 5. INPUT HELPERS
 # ============================================================
 def ask_phone_for_pairing():
     console.print("[bold bright_yellow]➤ ENTER WHATSAPP NUMBER (COUNTRY CODE + NUMBER): [/bold bright_yellow]", end="")
@@ -246,28 +232,22 @@ def ask_phone_for_pairing():
         num = console.input("").strip()
         num = "".join(c for c in num if c.isdigit())
         if len(num) >= 10:
-            sline()
             return num
         console.print("[bold red]❌ INVALID. DIGITS ONLY (10+).[/bold red]")
         console.print("[bold bright_yellow]➤ ENTER WHATSAPP NUMBER: [/bold bright_yellow]", end="")
 
 def ask_header_name():
-    v = console.input("[bold bright_yellow]➤ HEADER NAME: [/bold bright_yellow]").strip()
-    sline()
-    return v
+    return console.input("[bold bright_green]➤ HEADER NAME: [/bold bright_green]").strip()
 
 def ask_last_name():
-    v = console.input("[bold bright_yellow]➤ LAST NAME / FOOTER: [/bold bright_yellow]").strip()
-    sline()
-    return v
+    return console.input("[bold bright_green]➤ LAST NAME / FOOTER: [/bold bright_green]").strip()
 
 def ask_speed():
     while True:
-        v = console.input("[bold bright_yellow]➤ SPEED (SECONDS): [/bold bright_yellow]").strip()
+        v = console.input("[bold bright_green]➤ SPEED (SECONDS): [/bold bright_green]").strip()
         try:
             s = float(v)
             if s >= 0:
-                sline()
                 return s
         except Exception:
             pass
@@ -278,7 +258,6 @@ def ask_target_number():
         num = console.input("[bold bright_green]➤ TARGET NUMBER: [/bold bright_green]").strip()
         num = "".join(c for c in num if c.isdigit())
         if len(num) >= 10:
-            sline()
             return num
         console.print("[bold red]❌ INVALID. DIGITS ONLY (10+).[/bold red]")
 
@@ -357,7 +336,7 @@ def browse_files_in_termux(start_dir=None):
 
     while True:
         lines_printed = 0
-        lines_printed += capture_and_print(f"[bold bright_cyan]📂 BROWSER: {cur}[/bold bright_cyan]")
+        lines_printed += capture_and_print(f"[bold bright_green]📂 BROWSER: {cur}[/bold bright_green]")
         try:
             entries = sorted(os.listdir(cur))
         except Exception:
@@ -382,7 +361,7 @@ def browse_files_in_termux(start_dir=None):
         if not rows:
             lines_printed += capture_and_print("[bold yellow]⚠ FOLDER EMPTY.[/bold yellow]")
             lines_printed += capture_and_print(f"[dim bright_cyan]{LINE}[/dim bright_cyan]")
-            nxt = normalize_android_path(console.input("[bold yellow]➤ PATH (OR 'q'): [/bold yellow]"))
+            nxt = normalize_android_path(console.input("[bold bright_green]➤ PATH (OR 'q'): [/bold bright_green]"))
             clear_last_lines(lines_printed + 1)
             if nxt.lower() == "q":
                 return None
@@ -391,11 +370,11 @@ def browse_files_in_termux(start_dir=None):
             continue
 
         lines_printed += capture_and_print(make_table("📁 CHOOSE FILE",
-                                 [("#", "dim"), ("NAME", "bright_cyan"), ("TYPE/SIZE", "bright_green")], rows))
+                                 [("#", "dim"), ("NAME", "bright_green"), ("TYPE/SIZE", "bright_green")], rows))
         lines_printed += capture_and_print(f"[dim bright_cyan]{LINE}[/dim bright_cyan]")
         sel = console.input("[bold bright_green]➤ SELECT # (OR 'q'): [/bold bright_green]").strip()
 
-        # ✅ File select karte hi NAME / TYPE-SIZE box clear
+        # ✅ File select karte hi NAME / TYPE-SIZE box hat jata hai
         clear_last_lines(lines_printed + 1)
 
         if sel.lower() == "q":
@@ -432,7 +411,7 @@ def _android_picker():
 
 def pick_file_termux(desc="ENTER MESSAGE FILE"):
     while True:
-        console.print(f"[bold bright_yellow]📂 {desc.upper()}[/bold bright_yellow]")
+        console.print(f"[bold bright_green]📂 {desc.upper()}[/bold bright_green]")
         console.print(f"[dim bright_cyan]DEFAULT: {DEFAULT_EMOJI_FILE}[/dim bright_cyan]")
         raw = console.input("[bold bright_green]➤ FILE (ENTER=DEFAULT, P=PICKER, B=BROWSER): [/bold bright_green]").strip()
 
@@ -463,7 +442,6 @@ def pick_file_termux(desc="ENTER MESSAGE FILE"):
             }
             label = type_labels.get(ftype, ftype.upper())
             console.print(f"[bold bright_green]✅ {label} FILE UPLOAD SUCCESSFUL[/bold bright_green]")
-            sline()
             return path
 
         if mode == "direct":
@@ -484,8 +462,7 @@ def load_message_payload():
             lines = [l.strip() for l in content.splitlines() if l.strip()]
             if not lines:
                 lines = [content.strip()] if content.strip() else ["(EMPTY FILE)"]
-            console.print(f"[dim bright_cyan]📄 {len(lines)} LINES LOADED[/dim bright_cyan]")
-            sline()
+            console.print(f"[bold bright_green]📄 {len(lines)} LINES LOADED[/bold bright_green]")
             return {'lines': lines, 'body': '', 'path': None, 'type': 'text',
                     'mime': None, 'filename': os.path.basename(path)}
         except Exception as e:
@@ -565,10 +542,9 @@ def extract_groups_from_client(client):
     return list(groups.values())
 
 # ============================================================
-# 8. USER PROFILE NAME EXTRACTOR
+# 8. USER PROFILE EXTRACTOR
 # ============================================================
 def extract_connected_user_profile(client):
-    """Return (name, number) from client or saved creds.json."""
     name = ""
     number = ""
 
@@ -578,21 +554,26 @@ def extract_connected_user_profile(client):
             if not obj:
                 return
             if isinstance(obj, dict):
-                name = name or obj.get("name") or obj.get("verifiedName") or obj.get("notify") or ""
-                jid = obj.get("id") or obj.get("jid") or ""
+                name = name or obj.get("name") or obj.get("verifiedName") or obj.get("notify") or obj.get("pushName") or ""
+                jid = obj.get("id") or obj.get("jid") or obj.get("lid") or ""
                 if jid:
                     number = number or str(jid).split("@")[0].split(":")[0]
             else:
-                name = name or getattr(obj, "name", "") or getattr(obj, "verifiedName", "") or ""
-                jid = getattr(obj, "id", "") or getattr(obj, "jid", "")
+                name = name or getattr(obj, "name", "") or getattr(obj, "verifiedName", "") or getattr(obj, "pushName", "") or ""
+                jid = getattr(obj, "id", "") or getattr(obj, "jid", "") or getattr(obj, "lid", "")
                 if jid:
                     number = number or str(jid).split("@")[0].split(":")[0]
         except Exception:
             pass
 
     try:
-        for attr in ["user", "me", "profile", "account"]:
-            parse_me(getattr(client, attr, None))
+        for attr in ["user", "me", "profile", "account", "pushName", "store"]:
+            val = getattr(client, attr, None)
+            if val is not None:
+                parse_me(val)
+                if not isinstance(val, (dict, str, bytes, list)) and attr in ("store",):
+                    for sub in ("me", "profile", "contacts"):
+                        parse_me(getattr(val, sub, None))
         creds = getattr(client, "creds", None)
         if creds:
             parse_me(getattr(creds, "me", None))
@@ -601,21 +582,20 @@ def extract_connected_user_profile(client):
     except Exception:
         pass
 
-    # Fallback: read creds.json
     try:
         if os.path.isfile(CREDS_PATH):
             with open(CREDS_PATH, "r", encoding="utf-8", errors="ignore") as f:
                 data = json.load(f)
-            me = data.get("me") or {}
-            if isinstance(me, dict):
-                parse_me(me)
+            for key in ("me", "account", "profile"):
+                if key in data:
+                    parse_me(data.get(key))
     except Exception:
         pass
 
     return name.strip(), number.strip()
 
 # ============================================================
-# 9. PAIRING / CONNECTION / RECONNECT
+# 9. CONNECTION / PAIRING
 # ============================================================
 async def connect_whatsapp(phone_number=None, silent_logs=False):
     from pyleys import Devices, SocketConfig, make_wa_client
@@ -624,8 +604,7 @@ async def connect_whatsapp(phone_number=None, silent_logs=False):
     already_paired = os.path.isfile(CREDS_PATH)
 
     if not silent_logs:
-        console.print("[bold bright_cyan]🔗 CONNECTING TO WHATSAPP...[/bold bright_cyan]")
-        sline()
+        console.print("[bold bright_green]🔗 CONNECTING TO WHATSAPP...[/bold bright_green]")
 
     client = await make_wa_client(
         auth_folder=AUTH_DIR,
@@ -717,7 +696,7 @@ async def connect_whatsapp(phone_number=None, silent_logs=False):
     except Exception:
         return None, {}, "", ""
 
-    await asyncio.sleep(1.2)
+    await asyncio.sleep(1.0)
     name, number = extract_connected_user_profile(client)
     return client, live_groups, name, number
 
@@ -826,7 +805,7 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime)
         return False
 
 # ============================================================
-# 12. INFINITE SEND LOOP
+# 12. INFINITE SEND LOOP (GREEN TEXT)
 # ============================================================
 async def send_payload_once(client, jid, target_name, header, payload, last, speed):
     lines = payload.get('lines', [])
@@ -842,8 +821,9 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
                 full_text = build_caption(header, current_body, last)
                 preview = current_body.replace('\n', ' ')[:40]
 
-                console.print(f"[bold bright_yellow]📤 SENDING #{count} → {target_name}[/bold bright_yellow]")
-                console.print(f"[bright_cyan]   {header or '-'} | {preview} | {last or '-'}[/bright_cyan]")
+                # ✅ SENDING TEXT COLOUR GREEN
+                console.print(f"[bold bright_green]📤 SENDING #{count} → {target_name}[/bold bright_green]")
+                console.print(f"[green]   {header or '-'} | {preview} | {last or '-'}[/green]")
 
                 success = await send_with_animation(client, jid, full_text, None, None, None, f"#{count}")
                 if success:
@@ -852,50 +832,65 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
                     failed += 1
                     console.print(f"[bold bright_red]❌ #{count} FAILED[/bold bright_red]")
 
-                console.print(f"[dim bright_cyan]📊 SENT: {count - failed} | FAILED: {failed} | TOTAL: {count}[/dim bright_cyan]")
-                sline()
+                console.print(f"[green]📊 SENT: {count - failed} | FAILED: {failed} | TOTAL: {count}[/green]")
 
                 if speed > 0:
                     await asyncio.sleep(speed)
         except (KeyboardInterrupt, asyncio.CancelledError):
             print()
-            dline()
-            console.print(f"[bold bright_yellow]⏹ STOPPED | SENT: {count - failed} | FAILED: {failed} | TOTAL: {count}[/bold bright_yellow]")
-            dline()
+            console.print(f"[bold bright_green]⏹ STOPPED | SENT: {count - failed} | FAILED: {failed} | TOTAL: {count}[/bold bright_green]")
     else:
         full_text = build_caption(header, '', last)
-        console.print(f"[bold bright_yellow]📤 SENDING MEDIA → {target_name}[/bold bright_yellow]")
+        console.print(f"[bold bright_green]📤 SENDING MEDIA → {target_name}[/bold bright_green]")
         success = await send_with_animation(client, jid, full_text,
                                             payload.get('path'), payload.get('type'), payload.get('mime'), "MEDIA")
         if success:
             console.print("[bold bright_green]✅ MEDIA DELIVERED[/bold bright_green]")
         else:
             console.print("[bold bright_red]❌ MEDIA FAILED[/bold bright_red]")
-        sline()
 
 # ============================================================
-# 13. STYLISH MAIN MENU — 4 OPTIONS
+# 13. COMPACT MAIN MENU (CHOTA + CLEAN)
 # ============================================================
-def build_stylish_menu():
+def build_compact_menu():
     return (
-        "\n"
-        "[bold bright_magenta]  ⚡ NADEEM WHATSAPP SENDER ⚡[/bold bright_magenta]\n"
-        "\n"
-        "[bright_cyan]  ┌─────────────────────────────────────────[/bright_cyan]\n"
-        "[bright_cyan]  │[/bright_cyan] [bold bright_green]1.[/bold bright_green] [bold bright_white]🔑  PAIRING CODE[/bold bright_white]\n"
-        "[bright_cyan]  │[/bright_cyan] [bold bright_green]2.[/bold bright_green] [bold bright_white]📤  TARGET NUMBER[/bold bright_white]\n"
-        "[bright_cyan]  │[/bright_cyan] [bold bright_green]3.[/bold bright_green] [bold bright_white]👥  TARGET GROUP[/bold bright_white]\n"
-        "[bright_cyan]  │[/bright_cyan] [bold bright_green]4.[/bold bright_green] [bold bright_white]🔄  RECONNECT (SAVED LOGIN)[/bold bright_white]\n"
-        "[bright_cyan]  └─────────────────────────────────────────[/bright_cyan]\n"
-        "\n"
-        "[dim bright_yellow]  💡 Type 'q' or Ctrl+C to exit[/dim bright_yellow]\n"
+        "[bold bright_green]1.[/bold bright_green] [bold bright_white]🔑 PAIRING CODE[/bold bright_white]\n"
+        "[bold bright_green]2.[/bold bright_green] [bold bright_white]📤 TARGET NUMBER[/bold bright_white]\n"
+        "[bold bright_green]3.[/bold bright_green] [bold bright_white]👥 TARGET GROUP[/bold bright_white]\n"
+        "[dim bright_yellow]q.[/dim] [dim bright_yellow]EXIT[/dim bright_yellow]"
     )
 
 # ============================================================
-# 14. MAIN APP STATE + MENU LOOP
+# 14. AUTO-CONNECT SAVED SESSION IF AVAILABLE
+# ============================================================
+async def ensure_connected(state, phone_override=None, silent=True):
+    if state["client"]:
+        return True
+
+    if phone_override:
+        client, live_groups, uname, unum = await connect_whatsapp(phone_number=phone_override, silent_logs=silent)
+    elif os.path.isfile(CREDS_PATH):
+        client, live_groups, uname, unum = await connect_whatsapp(phone_number=None, silent_logs=True)
+    else:
+        return False
+
+    if client:
+        state["client"] = client
+        state["live_groups"] = live_groups
+        state["user_name"] = uname
+        state["user_number"] = unum or phone_override or ""
+        print_banner(state["user_name"], state["user_number"])
+        return True
+    return False
+
+# ============================================================
+# 15. MAIN
 # ============================================================
 async def main():
-    show_logo()
+    global BANNER_LINES
+
+    # Initial banner always visible
+    print_banner("", "", "🔄 INITIALIZING NADEEM SYSTEM...")
     loading_bar("INITIALIZING NADEEM SYSTEM", 0.7)
 
     state = {
@@ -905,19 +900,28 @@ async def main():
         "user_number": "",
     }
 
-    while True:
-        clean_screen_top(state["user_name"], state["user_number"])
+    # Saved session ho to startup par silent connect
+    if os.path.isfile(CREDS_PATH):
+        print_banner("", "", "🔄 AUTO-CONNECTING SAVED SESSION...")
+        ok = await ensure_connected(state, silent=True)
+        if ok:
+            print_banner(state["user_name"], state["user_number"])
+        else:
+            print_banner("", "", "👤 NOT PAIRED • SELECT 1 TO PAIR")
 
+    # MAIN LOOP — BANNER NEVER REMOVED
+    while True:
+        # Compact Main Menu
         menu_lines = capture_and_print(
-            Panel(build_stylish_menu(),
+            Panel(build_compact_menu(),
                   border_style="bright_magenta",
                   title="[bold bright_yellow]⚡ MAIN MENU ⚡[/bold bright_yellow]",
-                  padding=(1, 2), expand=False)
+                  width=MENU_WIDTH, padding=(0, 1), expand=False)
         )
         sline()
         choice = console.input("[bold bright_green]➤ SELECT OPTION: [/bold bright_green]").strip().lower()
 
-        # ✅ Main Menu box select karte hi clear
+        # ✅ Main Menu box clear (banner stays)
         clear_last_lines(menu_lines + 2)
 
         # ----------------------------------------------------
@@ -925,7 +929,6 @@ async def main():
         # ----------------------------------------------------
         if choice == "1":
             phone = ask_phone_for_pairing()
-            # close old client if any
             if state["client"]:
                 await close_client_safe(state["client"])
                 state["client"] = None
@@ -936,37 +939,30 @@ async def main():
                 state["live_groups"] = live_groups
                 state["user_name"] = uname
                 state["user_number"] = unum or phone
-                # ✅ Connect hone ke baad saare connection/task lines display se clear
-                await asyncio.sleep(0.8)
-                clean_screen_top(state["user_name"], state["user_number"])
+                await asyncio.sleep(0.5)
+
+                # ✅ Connect/task logs clear + banner update (banner remains!)
+                clear_last_lines(4)
+                print_banner(state["user_name"], state["user_number"])
                 console.print("[bold bright_green]✅ YOUR WHATSAPP CONNECT SUCCESSFUL[/bold bright_green]")
-                sline()
+                await asyncio.sleep(0.8)
+                # Clear that success line before menu? Keep banner clean
+                clear_last_lines(2)
             else:
-                console.print("[bold bright_red]❌ PAIRING FAILED / TIMEOUT.[/bold bright_red]")
-                sline()
+                print_banner(state["user_name"], state["user_number"], "❌ PAIRING FAILED / TIMEOUT")
+                await asyncio.sleep(1.0)
+                print_banner(state["user_name"], state["user_number"])
 
         # ----------------------------------------------------
         # 2. TARGET NUMBER
         # ----------------------------------------------------
         elif choice == "2":
             if not state["client"]:
-                # Auto try reconnect if saved session exists
-                if os.path.isfile(CREDS_PATH):
-                    console.print("[dim bright_yellow]🔄 AUTO-CONNECTING SAVED SESSION...[/dim bright_yellow]")
-                    client, live_groups, uname, unum = await connect_whatsapp(phone_number=None, silent_logs=True)
-                    if client:
-                        state["client"] = client
-                        state["live_groups"] = live_groups
-                        state["user_name"] = uname
-                        state["user_number"] = unum
-                        clean_screen_top(state["user_name"], state["user_number"])
-                    else:
-                        console.print("[bold red]❌ NOT CONNECTED. PEHLE OPTION 1 SE PAIR KAREIN.[/bold red]")
-                        sline()
-                        continue
-                else:
-                    console.print("[bold red]❌ NOT PAIRED. PEHLE OPTION 1 (PAIRING CODE) SELECT KAREIN.[/bold red]")
-                    sline()
+                ok = await ensure_connected(state, silent=True)
+                if not ok:
+                    print_banner("", "", "❌ NOT PAIRED • PEHLE 1 SE PAIR KAREIN")
+                    await asyncio.sleep(1.2)
+                    print_banner("", "", "👤 NOT PAIRED • SELECT 1 TO PAIR")
                     continue
 
             target = ask_target_number()
@@ -977,41 +973,34 @@ async def main():
             jid = f"{target}@s.whatsapp.net"
             await send_payload_once(state["client"], jid, target, header, payload, last, speed)
 
+            # After Ctrl+C / finish, reprint clean banner and loop to menu
+            print_banner(state["user_name"], state["user_number"])
+            continue
+
         # ----------------------------------------------------
         # 3. TARGET GROUP
         # ----------------------------------------------------
         elif choice == "3":
             if not state["client"]:
-                if os.path.isfile(CREDS_PATH):
-                    console.print("[dim bright_yellow]🔄 AUTO-CONNECTING SAVED SESSION...[/dim bright_yellow]")
-                    client, live_groups, uname, unum = await connect_whatsapp(phone_number=None, silent_logs=True)
-                    if client:
-                        state["client"] = client
-                        state["live_groups"] = live_groups
-                        state["user_name"] = uname
-                        state["user_number"] = unum
-                        clean_screen_top(state["user_name"], state["user_number"])
-                    else:
-                        console.print("[bold red]❌ NOT CONNECTED. PEHLE OPTION 1 SE PAIR KAREIN.[/bold red]")
-                        sline()
-                        continue
-                else:
-                    console.print("[bold red]❌ NOT PAIRED. PEHLE OPTION 1 (PAIRING CODE) SELECT KAREIN.[/bold red]")
-                    sline()
+                ok = await ensure_connected(state, silent=True)
+                if not ok:
+                    print_banner("", "", "❌ NOT PAIRED • PEHLE 1 SE PAIR KAREIN")
+                    await asyncio.sleep(1.2)
+                    print_banner("", "", "👤 NOT PAIRED • SELECT 1 TO PAIR")
                     continue
 
-            console.print("[dim bright_cyan]⏳ FETCHING ALL WHATSAPP GROUPS...[/dim bright_cyan]")
-            neon_spinner("LOADING GROUPS", 1.0)
+            console.print("[dim bright_green]⏳ FETCHING ALL WHATSAPP GROUPS...[/dim bright_green]")
+            neon_spinner("LOADING GROUPS", 0.9)
             groups = await fetch_groups_smart(state["client"], state["live_groups"])
             if not groups:
-                console.print("[bold red]❌ NO GROUPS FOUND.[/bold red]")
-                sline()
+                console.print("[bold bright_red]❌ NO GROUPS FOUND.[/bold bright_red]")
+                await asyncio.sleep(1.0)
                 continue
 
             rows = [(str(i), g["name"][:24], g["id"][:28]) for i, g in enumerate(groups, 1)]
             table_lines = capture_and_print(
                 make_table("YOUR WHATSAPP GROUPS",
-                           [("#", "dim"), ("GROUP NAME", "bright_cyan"), ("GROUP UID", "bright_green")], rows)
+                           [("#", "dim"), ("GROUP NAME", "bright_green"), ("GROUP UID", "bright_green")], rows)
             )
             sline()
 
@@ -1032,66 +1021,38 @@ async def main():
                         break
                 if not selected:
                     console.print("[bold bright_red]❌ INVALID SELECTION.[/bold bright_red]")
-                    # Re-print table if invalid so user can choose again
                     table_lines = capture_and_print(
                         make_table("YOUR WHATSAPP GROUPS",
-                                   [("#", "dim"), ("GROUP NAME", "bright_cyan"), ("GROUP UID", "bright_green")], rows)
+                                   [("#", "dim"), ("GROUP NAME", "bright_green"), ("GROUP UID", "bright_green")], rows)
                     )
                     sline()
 
             console.print(f"[bold bright_green]✅ GROUP: {selected['name']}[/bold bright_green]")
-            sline()
             header = ask_header_name()
             payload = load_message_payload()
             speed = ask_speed()
             last = ask_last_name()
             await send_payload_once(state["client"], selected["id"], selected["name"], header, payload, last, speed)
 
-        # ----------------------------------------------------
-        # 4. RECONNECT (AUTO LOGIN SAVED SESSION + NAME SHOW)
-        # ----------------------------------------------------
-        elif choice == "4":
-            if not os.path.isfile(CREDS_PATH):
-                console.print("[bold red]❌ NO SAVED SESSION FOUND. PEHLE OPTION 1 SE PAIR KAREIN.[/bold red]")
-                sline()
-                continue
-
-            if state["client"]:
-                await close_client_safe(state["client"])
-                state["client"] = None
-
-            console.print("[dim bright_yellow]🔄 RECONNECTING SAVED SESSION...[/dim bright_yellow]")
-            client, live_groups, uname, unum = await connect_whatsapp(phone_number=None, silent_logs=True)
-            if client:
-                state["client"] = client
-                state["live_groups"] = live_groups
-                state["user_name"] = uname
-                state["user_number"] = unum
-                # ✅ Connection logs clear, sirf clean profile + menu dikhe
-                clean_screen_top(state["user_name"], state["user_number"])
-                console.print(f"[bold bright_green]✅ RECONNECTED: {uname or 'WHATSAPP USER'} ({unum or 'SAVED'})[/bold bright_green]")
-                sline()
-            else:
-                console.print("[bold red]❌ RECONNECT FAILED (SESSION EXPIRED). OPTION 1 SE PAIR KAREIN.[/bold red]")
-                sline()
+            print_banner(state["user_name"], state["user_number"])
+            continue
 
         # ----------------------------------------------------
         # QUIT
         # ----------------------------------------------------
         elif choice in ("q", "0", "exit"):
             await close_client_safe(state["client"])
+            # Banner stays + goodbye below
             console.print("[bold bright_yellow]👋 EXITING... GOODBYE NADEEM![/bold bright_yellow]")
-            dline()
             break
 
         else:
-            console.print("[bold bright_red]❌ INVALID OPTION. CHOOSE 1-4 (OR 'q' TO EXIT).[/bold bright_red]")
-            sline()
+            console.print("[bold bright_red]❌ INVALID OPTION. CHOOSE 1-3 (OR 'q').[/bold bright_red]")
 
 if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\n[bold bright_red]⏹ STOPPED BY USER.[/bold bright_red]")
+        print("\n⏹ STOPPED BY USER.")
     except Exception:
         pass
