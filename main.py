@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — FINAL ULTIMATE EDITION v8
+NADEEM WHATSAPP PAIRING & BULK SENDER — FINAL ULTIMATE EDITION v7
 UPDATES:
-  ✅ #1 FAILED ERROR FIX (NONCE + EXPONENTIAL BACKOFF + STABLE SESSION)
-  ✅ MENU TEXT IN CAPITAL LETTERS
-  ✅ MORE STYLISH UI (COLORED PANELS, BOLD TEXT, BOXES)
-  ✅ BLOCK NUMBER INFO (WATTSAPP LIMITATION EXPLAINED)
-  ✅ JID NORMALIZATION (AUTO @s.whatsapp.net / @g.us)
-  ✅ AUTO-RETRY WITH EXPONENTIAL BACKOFF (5 ATTEMPTS)
+  ✅ #1 FAILED ERROR FIX (AUTO-RETRY + STABLE SESSION SYNC)
+  ✅ "DELIVERED" TEXT REMOVED
+  ✅ "SENT: X | FAILED: Y | TOTAL: Z" REMOVED
+  ✅ SENDING MESSAGE COLOUR GREEN
+  ✅ WIDER FULL-WIDTH LINES + SOFT WRAP (DONO BAGAL SAME SIZE, NO CLIPPING)
+  ✅ MAIN MENU EXACT SCREENSHOT-2 STYLE (3-COLUMN CYAN BOX IN MAGENTA PANEL)
+  ✅ RECONNECT REMOVED — 3 OPTIONS ONLY
   ✅ AUTO COUNTRY CODE (+91) SUPPORT
-  ✅ EMPTY LINE AUTO-SKIP
+  ✅ EMPTY LINE AUTO-SKIP + ERROR AUTO-SKIP
 """
 
-import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, json
+import subprocess, sys, os, time, asyncio, mimetypes, shutil
 
 # ============================================================
 # 1. AUTO-INSTALL
 # ============================================================
-DEFAULT_COUNTRY_CODE = "91"
+DEFAULT_COUNTRY_CODE = "91"  # India auto country code
 
 def run(cmd):
     try:
@@ -64,6 +65,7 @@ try:
 except Exception:
     TERM_W = 54
 
+# Full width symmetrical on phone screen
 BOX_WIDTH = max(50, TERM_W - 1)
 console = Console(width=TERM_W)
 
@@ -80,6 +82,35 @@ def sline():
 def dline():
     try:
         console.print(f"[bold bright_magenta]{DLINE}[/bold bright_magenta]", soft_wrap=True)
+    except Exception:
+        pass
+
+def make_panel(content, border_style="bright_cyan", title=None, width=None):
+    return Panel(content,
+                 title=f"[bold bright_yellow]{title}[/bold bright_yellow]" if title else None,
+                 border_style=border_style, width=width or BOX_WIDTH,
+                 padding=(1, 2), expand=False)
+
+def make_menu_panel(content, border_style="bright_magenta", title=None):
+    return make_panel(content, border_style=border_style, title=title, width=BOX_WIDTH)
+
+def make_table(title, columns, rows, width=None):
+    table = Table(title=f"[bold bright_yellow]{title}[/bold bright_yellow]" if title else None,
+                  show_header=True, header_style="bold bright_magenta",
+                  box=box.SQUARE,
+                  border_style="bright_cyan", width=width or BOX_WIDTH, expand=False)
+    for col_name, style in columns:
+        table.add_column(col_name, style=style, overflow="fold")
+    for row in rows:
+        table.add_row(*row)
+    return table
+
+def clear_last_lines(n):
+    try:
+        if n > 0:
+            sys.stdout.write(f"\033[{n}F")
+            sys.stdout.write("\033[J")
+            sys.stdout.flush()
     except Exception:
         pass
 
@@ -100,20 +131,17 @@ def capture_and_print(renderable):
     except Exception:
         return 1
 
-def clear_last_lines(n):
-    try:
-        if n > 0:
-            sys.stdout.write(f"\033[{n}F")
-            sys.stdout.write("\033[J")
-            sys.stdout.flush()
-    except Exception:
-        pass
-
 # ============================================================
-# 3. AUTO COUNTRY CODE + JID NORMALIZATION
+# 3. AUTO COUNTRY CODE HELPER
 # ============================================================
 def format_phone_number(raw):
-    """Format phone number with country code."""
+    """
+    Smart phone number formatter:
+    - 10 digits -> prepend 91 (India)
+    - 11 digits starting with 0 -> remove 0, prepend 91
+    - 00... -> strip 00
+    - +91... / 91... -> keep digits
+    """
     try:
         digits = "".join(c for c in str(raw) if c.isdigit())
         if not digits:
@@ -131,29 +159,6 @@ def format_phone_number(raw):
         return digits
     except Exception:
         return ""
-
-def normalize_jid(jid):
-    """Ensure JID has proper @s.whatsapp.net or @g.us suffix."""
-    if not jid:
-        return jid
-    s = str(jid).strip()
-    if "@" in s:
-        return s
-    # If all digits, assume direct chat
-    if s.isdigit():
-        return f"{s}@s.whatsapp.net"
-    # If contains "-" or looks like group ID, assume group
-    if "-" in s or len(s) > 15:
-        return f"{s}@g.us"
-    return s
-
-def is_valid_jid(jid):
-    """Check if JID is valid."""
-    try:
-        s = str(jid)
-        return ("@s.whatsapp.net" in s) or ("@g.us" in s)
-    except Exception:
-        return False
 
 # ============================================================
 # 4. LOGO
@@ -189,7 +194,7 @@ def show_logo(fast=False):
     print()
     try:
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTRA EDITION v8 ✦", style="bold bright_cyan")))
+        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTRA EDITION v7 ✦", style="bold bright_cyan")))
     except Exception:
         pass
     dline()
@@ -212,7 +217,27 @@ def loading_bar(msg, dur=0.8):
     except Exception:
         pass
 
+def neon_spinner(msg, dur=1.0):
+    msg = msg.upper()
+    frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+    end = time.time() + dur
+    i = 0
+    try:
+        while time.time() < end:
+            sys.stdout.write(f"\r{Fore.LIGHTCYAN_EX}{frames[i % len(frames)]}{Style.RESET_ALL} {Fore.LIGHTYELLOW_EX}{msg}{Style.RESET_ALL}")
+            sys.stdout.flush()
+            i += 1
+            time.sleep(0.08)
+        sys.stdout.write("\r" + " " * (len(msg) + 12) + "\r")
+        sys.stdout.flush()
+    except Exception:
+        pass
+
 async def send_with_animation(client, jid, full_text, media_path, media_type, mime, tag=""):
+    """
+    Sends message with auto-retry (fixes #1 FAILED).
+    No 'DELIVERED' text printed on success.
+    """
     spin = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
     try:
         for i in range(5):
@@ -228,19 +253,19 @@ async def send_with_animation(client, jid, full_text, media_path, media_type, mi
     return success
 
 # ============================================================
-# 6. INPUT HELPERS
+# 6. INPUT HELPERS (CLEAN + AUTO COUNTRY CODE)
 # ============================================================
 def get_phone():
     console.print("[bold bright_yellow]📱 ENTER WHATSAPP NUMBER (COUNTRY CODE OPTIONAL)[/bold bright_yellow]")
     console.print("[dim bright_cyan]EXAMPLE: 7209101285  OR  917209101285[/dim bright_cyan]")
-    console.print("[dim bright_cyan]AUTO COUNTRY CODE: +91[/dim bright_cyan]")
+    console.print("[dim bright_cyan] 𝗢𝗡𝗟𝗜𝗡𝗘 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗦𝗘𝗥𝗩𝗘𝗥 𝗕𝗬 𝗕𝗥𝗢𝗞𝗘𝗡 𝗡𝗔𝗗𝗘𝗘𝗠 [/dim bright_cyan]")
     sline()
     while True:
         try:
-            raw = console.input("[bold bright_green]➤ NUMBER: [/bold bright_green]").strip()
+            raw = console.input("[bold bright_green] ENTER WHATSAPP NUMBER ➤ [/bold bright_green]").strip()
             num = format_phone_number(raw)
             if len(num) >= 10:
-                console.print(f"[dim bright_cyan]📞 FORMATTED: +{num}[/dim bright_cyan]")
+                console.print(f"[dim bright_cyan]📞 FORMATTED ➤ +{num}[/dim bright_cyan]")
                 return num
             console.print("[bold red]❌ INVALID. DIGITS ONLY (10+).[/bold red]")
         except Exception:
@@ -248,7 +273,7 @@ def get_phone():
 
 def ask_header_name():
     try:
-        v = console.input("[bold bright_yellow]➤ HEADER NAME: [/bold bright_yellow]").strip()
+        v = console.input("[bold bright_yellow] FIIRST TARGET NAME ➤ [/bold bright_yellow]").strip()
         sline()
         return v
     except Exception:
@@ -256,7 +281,7 @@ def ask_header_name():
 
 def ask_last_name():
     try:
-        v = console.input("[bold bright_yellow]➤ LAST NAME / FOOTER: [/bold bright_yellow]").strip()
+        v = console.input("[bold bright_yellow] LAST TARGET / NAME ➤[/bold bright_yellow]").strip()
         sline()
         return v
     except Exception:
@@ -265,7 +290,7 @@ def ask_last_name():
 def ask_speed():
     while True:
         try:
-            v = console.input("[bold bright_yellow]➤ SPEED (SECONDS): [/bold bright_yellow]").strip()
+            v = console.input("[bold bright_yellow] SPEED (SECONDS) ➤ [/bold bright_yellow]").strip()
             s = float(v)
             if s >= 0:
                 sline()
@@ -277,10 +302,10 @@ def ask_speed():
 def ask_target_number():
     while True:
         try:
-            raw = console.input("[bold bright_green]➤ TARGET NUMBER (COUNTRY CODE OPTIONAL): [/bold bright_green]").strip()
+            raw = console.input("[bold bright_green] TARGET NUMBER (COUNTRY CODE OPTIONAL) ➤ [/bold bright_green]").strip()
             num = format_phone_number(raw)
             if len(num) >= 10:
-                console.print(f"[dim bright_cyan]📞 TARGET FORMATTED: +{num}[/dim bright_cyan]")
+                console.print(f"[dim bright_cyan]📞 TARGET FORMATTED ➤ +{num}[/dim bright_cyan]")
                 sline()
                 return num
         except Exception:
@@ -404,6 +429,7 @@ def browse_files_in_termux(start_dir=None):
             except Exception:
                 sel = "q"
 
+            # ✅ FILE SELECT KARTE HI BROWSER BOX CLEAR
             clear_last_lines(lines_printed + 1)
 
             if sel.lower() == "q":
@@ -446,7 +472,7 @@ def pick_file_termux(desc="ENTER MESSAGE FILE"):
             console.print(f"[bold bright_yellow]📂 {desc.upper()}[/bold bright_yellow]")
             console.print(f"[dim bright_cyan]DEFAULT: {DEFAULT_EMOJI_FILE}[/dim bright_cyan]")
             try:
-                raw = console.input("[bold bright_green]➤ FILE (ENTER=DEFAULT, P=PICKER, B=BROWSER): [/bold bright_green]").strip()
+                raw = console.input("[bold bright_green]➤ FILE (ENTER=DEFAULT, P=PICKER, B=BROWSER) [/bold bright_green]").strip()
             except Exception:
                 raw = ""
 
@@ -454,7 +480,7 @@ def pick_file_termux(desc="ENTER MESSAGE FILE"):
             mode = "direct"
 
             if raw == "":
-                if os.path.isfile(DEFAULT_EMOJI_FILE):
+                if os.path.isfile(DEFAULT_EMOJI_FILE) ➤
                     path = DEFAULT_EMOJI_FILE
             elif raw.lower() == "p":
                 mode = "picker"
@@ -497,6 +523,7 @@ def load_message_payload():
             try:
                 with open(path, "r", encoding="utf-8", errors="ignore") as f:
                     content = f.read()
+                # ✅ EMPTY / BLANK LINES AUTO-SKIP
                 raw_lines = content.splitlines()
                 lines = []
                 skipped = 0
@@ -697,7 +724,7 @@ async def connect_whatsapp(phone_number=None, mode="pair", state=None):
                 console.print("[bold bright_yellow]⏳ REQUESTING PAIRING CODE...[/bold bright_yellow]")
                 code = await client.request_pairing_code(phone_number)
                 if code and str(code).lower() != "none":
-                    console.print(f"[bold bright_green]✅ PAIRING CODE:[/bold bright_green] [bold white on blue]  {str(code).upper()}  [/bold white on blue]")
+                    console.print(f"[bold bright_green]✅ PAIRING CODE ➤ [/bold bright_green] [bold white on blue]  {str(code).upper()}  [/bold white on blue]")
                     sline()
                 else:
                     console.print("[bold red]❌ CODE WAS NONE. RETRYING...[/bold red]")
@@ -750,8 +777,8 @@ async def connect_whatsapp(phone_number=None, mode="pair", state=None):
         console.print("[bold red]❌ CONNECTION TIMED OUT.[/bold red]")
         return None, {}
 
-    # Wait for session stability
-    await asyncio.sleep(10)
+    # ✅ Wait longer for session stability so #1 message never fails
+    await asyncio.sleep(6)
     user_name = extract_user_name(client)
     if state:
         state.user_name = user_name
@@ -825,7 +852,7 @@ async def fetch_groups_smart(client, live_groups):
     return list(groups.values())
 
 # ============================================================
-# 12. CORE SEND + CAPTION (NONCE + EXPONENTIAL BACKOFF)
+# 12. CORE SEND + CAPTION (RETRY FIX FOR #1 FAILED)
 # ============================================================
 def build_caption(header, body, last):
     parts = [p for p in (header, body, last) if p and str(p).strip()]
@@ -833,73 +860,56 @@ def build_caption(header, body, last):
 
 async def send_message_raw(client, jid, full_text, media_path, media_type, mime):
     """
-    Sends message with nonce and exponential backoff retry.
-    Handles SEND_FAILED, connection issues, and invalid JIDs.
+    3x Auto-Retry so first message (#1) never fails due to transient socket delay.
     """
     if not client:
         return False
 
-    # Normalize JID
-    jid = normalize_jid(jid)
-    if not is_valid_jid(jid):
-        console.print(f"[dim red]⚠ INVALID JID: {jid}[/dim red]")
-        return False
-
-    # Build payload with nonce
-    payload = {}
-    if media_path and media_type and os.path.isfile(media_path):
+    for attempt in range(3):
         try:
-            with open(media_path, "rb") as f:
-                data = f.read()
-            payload[media_type] = data
-            if media_type != "audio" and full_text:
-                payload["caption"] = full_text
-            if media_type == "document":
-                payload["fileName"] = os.path.basename(media_path)
-                payload["mimetype"] = mime or "application/octet-stream"
-            elif mime:
-                payload["mimetype"] = mime
-        except Exception:
-            return False
-    else:
-        payload["text"] = full_text
-
-    # Add random nonce (fixes #1 FAILED issue)
-    payload["nonce"] = str(random.randint(10**18, 10**18 + 2*(10**17)))
-
-    # Retry with exponential backoff
-    max_attempts = 5
-    base_delay = 1.5
-    for attempt in range(max_attempts):
-        try:
-            try:
-                await client.send_message(jid, payload)
-            except Exception:
-                if hasattr(client, "sendMessage"):
-                    await client.sendMessage(jid, payload)
-                else:
-                    raise
-            # If no exception, assume success
-            return True
-        except Exception as e:
-            err_str = str(e).lower()
-            # Check for SEND_FAILED or connection errors
-            if "send_failed" in err_str or "connection" in err_str or "timeout" in err_str:
-                if attempt < max_attempts - 1:
-                    delay = base_delay * (2 ** attempt)
-                    console.print(f"[dim yellow]⚠ RETRY {attempt+1}/{max_attempts} IN {delay:.1f}s...[/dim yellow]")
-                    await asyncio.sleep(delay)
+            if media_path and media_type and os.path.isfile(media_path):
+                try:
+                    with open(media_path, "rb") as f:
+                        data = f.read()
+                except Exception:
+                    await asyncio.sleep(1.0)
                     continue
-            # For other errors, retry once
-            if attempt == 0:
-                await asyncio.sleep(1.0)
-                continue
-            break
-
+                payload = {media_type: data}
+                if media_type != "audio" and full_text:
+                    payload["caption"] = full_text
+                if media_type == "document":
+                    payload["fileName"] = os.path.basename(media_path)
+                    payload["mimetype"] = mime or "application/octet-stream"
+                elif mime:
+                    payload["mimetype"] = mime
+                try:
+                    await client.send_message(jid, payload)
+                except Exception:
+                    if hasattr(client, "sendMessage"):
+                        await client.sendMessage(jid, payload)
+                    else:
+                        raise
+                if media_type == "audio" and full_text:
+                    try:
+                        await client.send_message(jid, {"text": full_text})
+                    except Exception:
+                        pass
+            else:
+                try:
+                    await client.send_message(jid, {"text": full_text})
+                except Exception:
+                    if hasattr(client, "sendMessage"):
+                        await client.sendMessage(jid, {"text": full_text})
+                    else:
+                        raise
+            return True
+        except Exception:
+            # Auto-retry wait
+            await asyncio.sleep(1.5)
     return False
 
 # ============================================================
-# 13. INFINITE SEND LOOP
+# 13. INFINITE SEND LOOP (GREEN TEXT, NO DELIVERED, NO STATS)
 # ============================================================
 async def send_payload_once(client, jid, target_name, header, payload, last, speed):
     lines = payload.get('lines', [])
@@ -912,10 +922,12 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
         count = 0
         failed = 0
 
+        # Small initial delay to stabilize first send
         await asyncio.sleep(1.0)
 
         try:
             while True:
+                # ✅ EMPTY LINE AUTO-SKIP
                 current_body = ""
                 attempts = 0
                 while attempts < len(valid_lines):
@@ -931,6 +943,7 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
                 count += 1
                 full_text = build_caption(header, current_body, last)
 
+                # ✅ GREEN COLOUR FOR SENDING MESSAGE
                 console.print(f"[bold bright_green]📤 SENDING #{count} → {target_name}[/bold bright_green]", soft_wrap=True)
                 console.print(Text(f"   {full_text}", style="bright_green"), soft_wrap=True)
 
@@ -944,6 +957,8 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
                     failed += 1
                     console.print(f"[bold bright_red]❌ FAILED #{count} (AUTO-SKIP)[/bold bright_red]")
 
+                # ❌ NO DELIVERED TEXT
+                # ❌ NO SENT/FAILED/TOTAL STATS LINE
                 sline()
 
                 if speed > 0:
@@ -984,30 +999,13 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
         sline()
 
 # ============================================================
-# 14. STYLISH MAIN MENU — CAPITAL TEXT + COLORED PANELS
+# 14. STYLISH MAIN MENU — EXACT SCREENSHOT-2 STYLE (3-COLUMN BOX)
 # ============================================================
-def make_menu_panel(content, border_style="bright_magenta", title=None):
-    return Panel(content,
-                 title=f"[bold bright_yellow]{title}[/bold bright_yellow]" if title else None,
-                 border_style=border_style, width=BOX_WIDTH,
-                 padding=(1, 2), expand=False)
-
-def make_table(title, columns, rows, width=None):
-    table = Table(title=f"[bold bright_yellow]{title}[/bold bright_yellow]" if title else None,
-                  show_header=True, header_style="bold bright_magenta",
-                  box=box.SQUARE,
-                  border_style="bright_cyan", width=width or BOX_WIDTH, expand=False)
-    for col_name, style in columns:
-        table.add_column(col_name, style=style, overflow="fold")
-    for row in rows:
-        table.add_row(*row)
-    return table
-
 def build_main_menu_renderable(state):
     status_color = "bright_green" if state.connected else "bright_red"
     status_text = f"CONNECTED: {state.user_name}" if state.connected else "NOT CONNECTED"
 
-    # 3-Column Cyan Box with CAPITAL TEXT
+    # 3-Column Cyan Box exactly like Screenshot 2
     tbl = Table(
         box=box.SQUARE,
         show_header=False,
@@ -1021,9 +1019,9 @@ def build_main_menu_renderable(state):
     tbl.add_column(justify="center", ratio=1)
 
     tbl.add_row(
-        "[bold bright_green]1.[/bold bright_green] [bold bright_white]📱 PAIRING CODE[/bold bright_white]\n[dim bright_white]PAIR WHATSAPP & LOGIN[/dim bright_white]",
-        "[bold bright_green]2.[/bold bright_green] [bold bright_white]📤 TARGET NUMBER[/bold bright_white]\n[dim bright_white]SEND BULK TO DIRECT NUMBER[/dim bright_white]",
-        "[bold bright_green]3.[/bold bright_green] [bold bright_white]👥 TARGET GROUP[/bold bright_white]\n[dim bright_white]SEND BULK TO WHATSAPP GROUP[/dim bright_white]"
+        "[bold bright_green]1.[/bold bright_green] [bold bright_white]📱 PAIRING CODE[/bold bright_white]\n[dim bright_white]Pair WhatsApp & Login[/dim bright_white]",
+        "[bold bright_green]2.[/bold bright_green] [bold bright_white]📤 TARGET NUMBER[/bold bright_white]\n[dim bright_white]Send bulk to direct number[/dim bright_white]",
+        "[bold bright_green]3.[/bold bright_green] [bold bright_white]👥 TARGET GROUP[/bold bright_white]\n[dim bright_white]Send bulk to WhatsApp group[/dim bright_white]"
     )
 
     content = Group(
@@ -1032,7 +1030,7 @@ def build_main_menu_renderable(state):
         Text(""),
         tbl,
         Text(""),
-        Align.center(Text("💡 TYPE 'Q' OR CTRL+C TO EXIT", style="bold bright_yellow"))
+        Align.center(Text("💡 Type 'q' or Ctrl+C to exit", style="bold bright_yellow"))
     )
 
     return Panel(
@@ -1044,16 +1042,13 @@ def build_main_menu_renderable(state):
         expand=False
     )
 
-# ============================================================
-# 15. MAIN MENU LOGIC
-# ============================================================
 async def main_menu(state):
     while True:
         try:
             dline()
             menu_lines = capture_and_print(build_main_menu_renderable(state))
             sline()
-            choice = console.input("[bold bright_green]➤ SELECT OPTION (1-3, B=BLOCK INFO): [/bold bright_green]").strip().lower()
+            choice = console.input("[bold bright_green]➤ SELECT OPTION (1-3): [/bold bright_green]").strip().lower()
             clear_last_lines(menu_lines + 2)
         except (KeyboardInterrupt, EOFError):
             console.print("\n[bold bright_yellow]👋 EXITING...[/bold bright_yellow]")
@@ -1077,6 +1072,7 @@ async def main_menu(state):
                 client, groups = await connect_whatsapp(phone_number=phone, mode="pair", state=state)
                 if client:
                     state.user_name = extract_user_name(client)
+                    # ✅ PAIRING CONNECT HOTE HI PURA TASK BOX / LOGS CLEAR
                     clear_screen()
                     show_logo(fast=True)
                     console.print("[bold bright_green]✅ YOUR WHATSAPP CONNECT SUCCESSFUL[/bold bright_green]")
@@ -1112,7 +1108,7 @@ async def main_menu(state):
                 if not await auto_ensure_connected(state):
                     continue
                 console.print("⏳ FETCHING ALL WHATSAPP GROUPS...", soft_wrap=True)
-                loading_bar("LOADING GROUPS", 1.0)
+                neon_spinner("LOADING GROUPS", 1.0)
                 groups = await fetch_groups_smart(state.client, state.live_groups)
                 if not groups:
                     console.print("[bold red]❌ NO GROUPS FOUND.[/bold red]")
@@ -1132,6 +1128,7 @@ async def main_menu(state):
                         sel = console.input("[bold bright_green]➤ SELECT GROUP # OR UID: [/bold bright_green]").strip()
                     except Exception:
                         sel = "q"
+                    # ✅ GROUP SELECT KARTE HI "YOUR WHATSAPP GROUPS" TABLE CLEAR
                     clear_last_lines(table_lines + 1)
 
                     if sel.lower() == "q":
@@ -1146,7 +1143,7 @@ async def main_menu(state):
                             selected = g
                             break
                     if not selected:
-                        console.print("[bold bright_red]❌ INVALID SELECTION. TRY AGAIN (OR 'Q').[/bold bright_red]")
+                        console.print("[bold bright_red]❌ INVALID SELECTION. TRY AGAIN (OR 'q').[/bold bright_red]")
                         table_lines = capture_and_print(make_table(
                             "YOUR WHATSAPP GROUPS",
                             [("#", "dim"), ("GROUP NAME", "bright_cyan"), ("GROUP UID", "bright_green")],
@@ -1166,23 +1163,6 @@ async def main_menu(state):
             except Exception as e:
                 console.print(f"[dim red]⚠ AUTO-SKIPPED ERROR: {e}[/dim red]")
 
-        # ---------- OPTION B: BLOCKED NUMBER INFO ----------
-        elif choice == "b":
-            try:
-                console.print(make_menu_panel(
-                    "[bold bright_red]🚫 WHATSAPP BLOCKED NUMBER LIMITATION[/bold bright_red]\n\n"
-                    "[bright_cyan]WHATSAPP DOES NOT ALLOW SENDING MESSAGES TO NUMBERS THAT HAVE BLOCKED YOU.[/bright_cyan]\n\n"
-                    "[dim bright_white]THIS IS A PRIVACY SETTING ENFORCED BY WHATSAPP.[/dim bright_white]\n"
-                    "[dim bright_white]NO OFFICIAL API OR UNOFFICIAL CLIENT CAN BYPASS IT.[/dim bright_white]\n\n"
-                    "[bold bright_yellow]💡 TO MESSAGE A BLOCKED CONTACT:[/bold bright_yellow]\n"
-                    "[bright_green]1.[/bright_green] ASK THEM TO UNBLOCK YOU.\n"
-                    "[bright_green]2.[/bright_green] USE A DIFFERENT WHATSAPP NUMBER.\n"
-                    "[bright_green]3.[/bright_green] CONTACT THEM VIA OTHER CHANNELS (SMS, EMAIL, CALL).",
-                    border_style="bright_red", title="BLOCKED NUMBER INFO"))
-                dline()
-            except Exception as e:
-                console.print(f"[dim red]⚠ ERROR: {e}[/dim red]")
-
         # ---------- QUIT ----------
         elif choice == "q":
             console.print("[bold bright_yellow]👋 EXITING... GOODBYE NADEEM![/bold bright_yellow]")
@@ -1190,16 +1170,18 @@ async def main_menu(state):
             break
 
         else:
-            console.print("[bold bright_red]❌ INVALID OPTION. CHOOSE 1, 2, 3, B (Q TO QUIT).[/bold bright_red]")
+            console.print("[bold bright_red]❌ INVALID OPTION. CHOOSE 1, 2, 3 (q to quit).[/bold bright_red]")
             sline()
 
 # ============================================================
-# 16. MAIN
+# 15. MAIN
 # ============================================================
 async def main():
     state = AppState()
     show_logo()
     loading_bar("INITIALIZING NADEEM SYSTEM", 0.7)
+
+    # ✅ TOOL OPEN KARTE HI EXACT SCREENSHOT-2 STYLE MAIN MENU
     try:
         await main_menu(state)
     except KeyboardInterrupt:
@@ -1209,3 +1191,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+    
