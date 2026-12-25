@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v10
+NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v10.1
 UPDATES:
-  ✅ RESUME SYSTEM — SAVES PROGRESS AFTER EVERY SEND (nadeem_task.json)
+  ✅ MENTION SYSTEM — @NUMBER, MULTIPLE NUMBERS, @ALL (GROUP ONLY)
+  ✅ RESUME SYSTEM — SAVES PROGRESS + MENTION CONFIG AFTER EVERY SEND
   ✅ TASK UPDATE SYSTEM — MENU OPTION 4 (RESUME / UPDATE / DELETE)
-  ✅ STYLISH MESSAGE DISPATCH — NEON BORDERED PANEL PER SEND
-  ✅ ALL v9 FEATURES PRESERVED (BLOCKED BYPASS, 16-HEX NONCE, MULTI-FORMAT)
+  ✅ STYLISH MESSAGE DISPATCH — NEON PANEL WITH MENTION INFO
+  ✅ ALL v9 FEATURES PRESERVED (BLOCKED BYPASS, 16-HEX NONCE)
 """
 
 import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, uuid, inspect, json
@@ -151,6 +152,15 @@ def clear_task_state():
         pass
 
 def build_task_summary_renderable(task):
+    mc = task.get("mention_cfg") or {}
+    m_mode = str(mc.get("mode", "none")).upper()
+    if mc.get("mention_all"):
+        m_desc = "ALL (@ALL)"
+    elif mc.get("numbers"):
+        m_desc = ", ".join("@" + str(n) for n in mc["numbers"])
+    else:
+        m_desc = "NONE"
+
     rows = [
         ("MODE", str(task.get("mode", "DIRECT")).upper()),
         ("TARGET NAME", str(task.get("target_name", "UNKNOWN")).upper()),
@@ -158,6 +168,8 @@ def build_task_summary_renderable(task):
         ("HEADER", (str(task.get("header", ""))[:40] or "(NONE)").upper()),
         ("FOOTER", (str(task.get("last", ""))[:40] or "(NONE)").upper()),
         ("SPEED", f"{task.get('speed', 1.0)} SEC"),
+        ("MENTION MODE", m_mode),
+        ("MENTIONS", m_desc[:42]),
         ("MESSAGE FILE", (str(task.get("msg_file", ""))[:40] or "(NONE)").upper()),
         ("LINE INDEX", str(task.get("line_idx", 0))),
         ("SENT", str(task.get("count", 0))),
@@ -190,15 +202,6 @@ def stylish_input(label, color="bright_green"):
         console.print(top_border, soft_wrap=True)
         val = console.input(bot_prompt).strip()
         return val
-    except Exception:
-        return ""
-
-def stylish_input_hint(label, hint, color="bright_green"):
-    try:
-        lbl = str(label).upper()
-        hnt = str(hint).upper()
-        console.print(f"[dim bright_cyan]   ↳ {hnt}[/dim bright_cyan]", soft_wrap=True)
-        return stylish_input(lbl, color=color)
     except Exception:
         return ""
 
@@ -248,7 +251,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v10 🚀", style="bold bright_cyan")))
+        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v10.1 🚀", style="bold bright_cyan")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
     except Exception:
         pass
@@ -262,7 +265,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ RESUME + TASK UPDATE + STYLISH DISPATCH ✦", style="bold bright_yellow")))
+        console.print(Align.center(Text("✦ MENTION + RESUME + TASK UPDATE + STYLISH DISPATCH ✦", style="bold bright_yellow")))
     except Exception:
         pass
     dline()
@@ -285,7 +288,7 @@ def show_stylish_splash():
         pass
 
     try:
-        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v10 ✅", style="bold bright_green")))
+        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v10.1 ✅", style="bold bright_green")))
     except Exception:
         pass
     dline()
@@ -300,7 +303,7 @@ def show_logo(fast=False):
     print()
     try:
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ POWERED BY NADEEM — ULTIMATE EDITION v10 ✦", style="bold bright_cyan")))
+        console.print(Align.center(Text("✦ POWERED BY NADEEM — ULTIMATE EDITION v10.1 ✦", style="bold bright_cyan")))
     except Exception:
         pass
     dline()
@@ -338,7 +341,7 @@ def neon_spinner(msg, dur=1.0):
     except Exception:
         pass
 
-async def display_stylish_send(count, target_u, full_text, mode="DIRECT", speed=0.0):
+async def display_stylish_send(count, target_u, full_text, mode="DIRECT", speed=0.0, mention_cfg=None):
     try:
         header_line = Text()
         header_line.append("📤 DISPATCH ", style="bold bright_yellow")
@@ -353,6 +356,16 @@ async def display_stylish_send(count, target_u, full_text, mode="DIRECT", speed=
         if speed > 0:
             meta_line.append(f"⏱ WAIT: {speed} SEC", style="dim bright_cyan")
             meta_line.append("  |  ", style="dim bright_magenta")
+
+        # Mention info
+        if mention_cfg and mention_cfg.get("mode") != "none":
+            if mention_cfg.get("mention_all"):
+                meta_line.append("🏷 MENTION: ALL (@ALL)", style="bold bright_magenta")
+            elif mention_cfg.get("numbers"):
+                nums = ", ".join("@" + str(n) for n in mention_cfg["numbers"])
+                meta_line.append(f"🏷 MENTION: {nums}", style="bold bright_magenta")
+            meta_line.append("  |  ", style="dim bright_magenta")
+
         meta_line.append("📡 FORCE-SEND ENGINE ACTIVE", style="dim bright_cyan")
 
         content = Group(
@@ -379,7 +392,7 @@ async def display_stylish_send(count, target_u, full_text, mode="DIRECT", speed=
         except Exception:
             pass
 
-async def send_with_animation(client, jid, full_text, media_path, media_type, mime, tag=""):
+async def send_with_animation(client, jid, full_text, media_path, media_type, mime, tag="", mention_cfg=None):
     spin = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
     tag_u = str(tag).upper()
     try:
@@ -391,7 +404,7 @@ async def send_with_animation(client, jid, full_text, media_path, media_type, mi
         sys.stdout.flush()
     except Exception:
         pass
-    return await send_message_raw(client, jid, full_text, media_path, media_type, mime)
+    return await send_message_raw(client, jid, full_text, media_path, media_type, mime, mention_cfg=mention_cfg)
 
 # ============================================================
 # 8. INPUT HELPERS
@@ -439,6 +452,47 @@ def ask_target_number():
             sline()
             return num
         console.print("[bold red]❌ INVALID. DIGITS ONLY (10+).[/bold red]")
+
+def ask_mention_number():
+    while True:
+        raw = stylish_input("MENTION NUMBER (COUNTRY CODE OPTIONAL)", color="bright_magenta")
+        num = format_phone_number(raw)
+        if len(num) >= 10:
+            console.print(f"[dim bright_cyan]📞 MENTION FORMATTED: +{num}[/dim bright_cyan]")
+            return num
+        console.print("[bold red]❌ INVALID NUMBER. DIGITS ONLY (10+).[/bold red]")
+
+def ask_mention_mode():
+    """
+    Ask user for mention configuration.
+    Returns dict: {"mode": "none|single|multiple|all", "numbers": [...], "mention_all": bool}
+    """
+    console.print("[bold bright_magenta]🏷 MENTION MODE — GROUP MESSAGES ONLY[/bold bright_magenta]")
+    console.print("[dim bright_cyan]N = NO MENTION | S = SINGLE NUMBER | M = MULTIPLE NUMBERS | A = MENTION ALL (@ALL)[/dim bright_cyan]")
+    sline()
+    while True:
+        raw = stylish_input("MENTION MODE (N/S/M/A)", color="bright_magenta").lower()
+        if raw in ("n", "", "none"):
+            return {"mode": "none", "numbers": [], "mention_all": False}
+        if raw == "a":
+            return {"mode": "all", "numbers": [], "mention_all": True}
+        if raw == "s":
+            num = ask_mention_number()
+            return {"mode": "single", "numbers": [num], "mention_all": False}
+        if raw == "m":
+            raw_nums = stylish_input("NUMBERS (COMMA-SEPARATED)", color="bright_green")
+            nums = []
+            for part in raw_nums.split(","):
+                n = format_phone_number(part.strip())
+                if len(n) >= 10:
+                    nums.append(n)
+            if nums:
+                console.print(f"[dim bright_cyan]📞 MENTIONS: {', '.join('@' + n for n in nums)}[/dim bright_cyan]")
+                sline()
+                return {"mode": "multiple", "numbers": nums, "mention_all": False}
+            console.print("[bold red]❌ NO VALID NUMBERS ENTERED.[/bold red]")
+            continue
+        console.print("[bold red]❌ INVALID. CHOOSE N / S / M / A.[/bold red]")
 
 # ============================================================
 # 9. FILE PICKER
@@ -981,7 +1035,35 @@ async def fetch_groups_smart(client, live_groups):
     return list(groups.values())
 
 # ============================================================
-# 14. CORE SEND + BLOCKED BYPASS
+# 14. MENTION HELPERS
+# ============================================================
+def build_mention_prefix(mention_cfg):
+    """Returns '@NUM @NUM ' prefix for text body."""
+    if not mention_cfg or mention_cfg.get("mode") in (None, "none", ""):
+        return ""
+    if mention_cfg.get("mention_all"):
+        return "@all "
+    nums = mention_cfg.get("numbers") or []
+    if not nums:
+        return ""
+    return " ".join("@" + str(n) for n in nums) + " "
+
+def build_mention_jids(mention_cfg):
+    """Returns list of full JIDs for contextInfo.mentionedJid."""
+    if not mention_cfg or mention_cfg.get("mention_all"):
+        return []
+    nums = mention_cfg.get("numbers") or []
+    return [f"{n}@s.whatsapp.net" for n in nums]
+
+def has_mentions(mention_cfg):
+    if not mention_cfg:
+        return False
+    if mention_cfg.get("mention_all"):
+        return True
+    return bool(mention_cfg.get("numbers"))
+
+# ============================================================
+# 15. CORE SEND + BLOCKED BYPASS + MENTIONS
 # ============================================================
 def build_caption(header, body, last):
     parts = [p for p in (header, body, last) if p and str(p).strip()]
@@ -1030,22 +1112,46 @@ async def force_assert_sessions(client, jid):
     except Exception:
         pass
 
-def build_text_payload_variants(jid, full_text):
-    return [
-        {"text": full_text},
-        {"extendedTextMessage": {"text": full_text}},
-        {
-            "deviceSentMessage": {
-                "destinationJid": jid,
-                "message": {
-                    "extendedTextMessage": {
-                        "text": full_text,
-                        "contextInfo": {"isForwarded": True}
-                    }
+def build_text_payload_variants(jid, full_text, mention_cfg=None):
+    """
+    Builds multiple payload variants for Baileys/pyleys.
+    If mention_cfg has mentions, includes `mentions` and contextInfo variants.
+    """
+    jids = build_mention_jids(mention_cfg)
+    mention_all = bool(mention_cfg and mention_cfg.get("mention_all"))
+
+    variants = []
+
+    if mention_all:
+        variants.append({"text": full_text, "mentionAll": True})
+        variants.append({"text": full_text, "contextInfo": {"nonJidMentions": True}})
+    elif jids:
+        variants.append({"text": full_text, "mentions": jids})
+        variants.append({"text": full_text, "contextInfo": {"mentionedJid": jids}})
+        variants.append({"extendedTextMessage": {"text": full_text, "contextInfo": {"mentionedJid": jids}}})
+    else:
+        variants.append({"text": full_text})
+        variants.append({"extendedTextMessage": {"text": full_text}})
+
+    # deviceSentMessage bypass variant (always included)
+    bypass_context = {"isForwarded": True}
+    if jids:
+        bypass_context["mentionedJid"] = jids
+    if mention_all:
+        bypass_context["nonJidMentions"] = True
+
+    variants.append({
+        "deviceSentMessage": {
+            "destinationJid": jid,
+            "message": {
+                "extendedTextMessage": {
+                    "text": full_text,
+                    "contextInfo": bypass_context
                 }
             }
-        },
-    ]
+        }
+    })
+    return variants
 
 async def invoke_send_any(client, jid, payload, nonce):
     send_fns = []
@@ -1083,7 +1189,7 @@ async def invoke_send_any(client, jid, payload, nonce):
                 continue
     return False
 
-async def send_message_raw(client, jid, full_text, media_path, media_type, mime):
+async def send_message_raw(client, jid, full_text, media_path, media_type, mime, mention_cfg=None):
     if not client:
         return False
 
@@ -1110,13 +1216,21 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime)
                 elif mime:
                     payload["mimetype"] = mime
 
+                # Add mentions for media captions
+                if has_mentions(mention_cfg):
+                    jids = build_mention_jids(mention_cfg)
+                    if jids:
+                        payload["mentions"] = jids
+                    if mention_cfg.get("mention_all"):
+                        payload["mentionAll"] = True
+
                 ok = await invoke_send_any(client, jid, payload, nonce)
                 if ok:
                     if media_type == "audio" and full_text:
                         await invoke_send_any(client, jid, {"text": full_text}, generate_valid_nonce())
                     return True
             else:
-                variants = build_text_payload_variants(jid, full_text)
+                variants = build_text_payload_variants(jid, full_text, mention_cfg=mention_cfg)
                 for idx, payload in enumerate(variants):
                     ok = await invoke_send_any(client, jid, payload, nonce)
                     if ok:
@@ -1131,10 +1245,10 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime)
     return False
 
 # ============================================================
-# 15. SEND LOOP (WITH RESUME + STYLISH)
+# 16. SEND LOOP (WITH RESUME + MENTIONS + STYLISH)
 # ============================================================
 async def send_payload_once(client, jid, target_name, header, payload, last, speed,
-                            resume_state=None, mode="DIRECT"):
+                            mention_cfg=None, resume_state=None, mode="DIRECT"):
     target_u = str(target_name).upper()
     lines = payload.get('lines', [])
 
@@ -1149,6 +1263,7 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
         sline()
 
     msg_file_path = payload.get("path") or (resume_state.get("msg_file") if resume_state else "") or ""
+    mention_prefix = build_mention_prefix(mention_cfg)
 
     if lines:
         valid_lines = [ln for ln in lines if ln and str(ln).strip()]
@@ -1171,12 +1286,14 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
                     continue
 
                 count += 1
-                full_text = build_caption(header, current_body, last)
+                full_text = build_caption(header, mention_prefix + current_body, last)
 
-                await display_stylish_send(count, target_u, full_text, mode=mode, speed=speed)
+                await display_stylish_send(count, target_u, full_text, mode=mode, speed=speed, mention_cfg=mention_cfg)
 
                 try:
-                    success = await send_with_animation(client, jid, full_text, None, None, None, f"#{count}")
+                    success = await send_with_animation(
+                        client, jid, full_text, None, None, None, f"#{count}", mention_cfg=mention_cfg
+                    )
                 except Exception as e:
                     success = False
                     console.print(f"[dim red]⚠ SEND ERROR AUTO-SKIPPED: {e}[/dim red]")
@@ -1193,6 +1310,7 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
                     "last": last,
                     "speed": speed,
                     "msg_file": msg_file_path,
+                    "mention_cfg": mention_cfg or {"mode": "none", "numbers": [], "mention_all": False},
                     "line_idx": line_idx,
                     "count": count,
                     "failed": failed,
@@ -1227,10 +1345,13 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
             console.print(f"[dim red]⚠ LOOP AUTO-SKIPPED ERROR: {e}[/dim red]")
     else:
         full_text = build_caption(header, '', last)
-        await display_stylish_send(1, target_u, full_text or "(MEDIA)", mode=mode, speed=0)
+        await display_stylish_send(1, target_u, full_text or "(MEDIA)", mode=mode, speed=0, mention_cfg=mention_cfg)
         try:
-            success = await send_with_animation(client, jid, full_text,
-                                                payload.get('path'), payload.get('type'), payload.get('mime'), "MEDIA")
+            success = await send_with_animation(
+                client, jid, full_text,
+                payload.get('path'), payload.get('type'), payload.get('mime'), "MEDIA",
+                mention_cfg=mention_cfg
+            )
         except Exception:
             success = False
         if not success:
@@ -1239,7 +1360,7 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
         clear_task_state()
 
 # ============================================================
-# 16. RESUME TASK HELPER
+# 17. RESUME TASK HELPER
 # ============================================================
 async def resume_task_from_file(state, task):
     if not await auto_ensure_connected(state):
@@ -1252,6 +1373,7 @@ async def resume_task_from_file(state, task):
     speed = float(task.get("speed", 1.0))
     mode = task.get("mode", "DIRECT")
     msg_file = task.get("msg_file", "")
+    mention_cfg = task.get("mention_cfg") or {"mode": "none", "numbers": [], "mention_all": False}
 
     payload = None
     if msg_file and os.path.isfile(msg_file):
@@ -1271,11 +1393,11 @@ async def resume_task_from_file(state, task):
 
     await send_payload_once(
         state.client, target_jid, target_name, header, payload, last, speed,
-        resume_state=task, mode=mode
+        mention_cfg=mention_cfg, resume_state=task, mode=mode
     )
 
 # ============================================================
-# 17. MAIN MENU — 4 COLUMNS
+# 18. MAIN MENU — 4 COLUMNS
 # ============================================================
 def build_main_menu_renderable(state):
     status_color = "bright_green" if state.connected else "bright_red"
@@ -1304,12 +1426,12 @@ def build_main_menu_renderable(state):
     tbl.add_row(
         "[bold bright_green]1.[/bold bright_green] [bold bright_white]📱 PAIR WHATSAPP[/bold bright_white]\n[dim bright_white]PAIR & LOGIN[/dim bright_white]",
         "[bold bright_green]2.[/bold bright_green] [bold bright_white]📤 SEND DIRECT[/bold bright_white]\n[dim bright_white]BULK TO NUMBER[/dim bright_white]",
-        "[bold bright_green]3.[/bold bright_green] [bold bright_white]👥 SEND GROUP[/bold bright_white]\n[dim bright_white]BULK TO GROUP[/dim bright_white]",
+        "[bold bright_green]3.[/bold bright_green] [bold bright_white]👥 SEND GROUP[/bold bright_white]\n[dim bright_white]BULK + MENTIONS[/dim bright_white]",
         "[bold bright_green]4.[/bold bright_green] [bold bright_white]📌 TASK MANAGER[/bold bright_white]\n[dim bright_white]RESUME / UPDATE[/dim bright_white]",
     )
 
     content = Group(
-        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v10 ⚡", style="bold bright_magenta")),
+        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v10.1 ⚡", style="bold bright_magenta")),
         Text.from_markup(f"[bright_cyan]STATUS:-[/bright_cyan] [{status_color}]{status_text.upper()}[/{status_color}]{task_indicator}"),
         Text(""),
         tbl,
@@ -1327,7 +1449,7 @@ def build_main_menu_renderable(state):
     )
 
 # ============================================================
-# 18. TASK MANAGER (OPTION 4)
+# 19. TASK MANAGER (OPTION 4)
 # ============================================================
 async def task_manager(state):
     task = load_task_state()
@@ -1382,6 +1504,15 @@ async def task_manager(state):
             except Exception:
                 pass
 
+        # Update mention mode
+        cur_mc = task.get("mention_cfg") or {}
+        cur_m = "ALL" if cur_mc.get("mention_all") else (
+            f"{len(cur_mc.get('numbers', []))} NUM" if cur_mc.get("numbers") else "NONE"
+        )
+        u_mention = stylish_input(f"UPDATE MENTION MODE? (Y/N) [{cur_m}]", color="bright_magenta")
+        if u_mention.lower() == "y":
+            task["mention_cfg"] = ask_mention_mode()
+
         cur_msg = os.path.basename(task.get("msg_file", "")) if task.get("msg_file") else "NONE"
         u_file = stylish_input(f"MSG FILE PATH [{cur_msg}] (ENTER=KEEP)", color="bright_cyan")
         if u_file:
@@ -1409,7 +1540,7 @@ async def task_manager(state):
     return
 
 # ============================================================
-# 19. MAIN MENU LOOP
+# 20. MAIN MENU LOOP
 # ============================================================
 async def main_menu(state):
     while True:
@@ -1455,7 +1586,7 @@ async def main_menu(state):
             except Exception as e:
                 console.print(f"[dim red]⚠ AUTO-SKIPPED ERROR: {e}[/dim red]")
 
-        # ---------- OPTION 2 — SEND DIRECT ----------
+        # ---------- OPTION 2 — SEND DIRECT (NO MENTIONS IN 1:1) ----------
         elif choice == "2":
             try:
                 if not await auto_ensure_connected(state):
@@ -1483,12 +1614,13 @@ async def main_menu(state):
                 speed = ask_speed()
                 last = ask_last_name()
                 jid = f"{target}@s.whatsapp.net"
+                # Direct chats don't support mentions — pass None
                 await send_payload_once(state.client, jid, target, header, payload, last, speed,
-                                        mode="DIRECT")
+                                        mention_cfg=None, mode="DIRECT")
             except Exception as e:
                 console.print(f"[dim red]⚠ AUTO-SKIPPED ERROR: {e}[/dim red]")
 
-        # ---------- OPTION 3 — SEND GROUP ----------
+        # ---------- OPTION 3 — SEND GROUP (WITH MENTIONS) ----------
         elif choice == "3":
             try:
                 if not await auto_ensure_connected(state):
@@ -1553,12 +1685,16 @@ async def main_menu(state):
 
                 console.print(f"[bold bright_green]✅ GROUP: {str(selected['name']).upper()}[/bold bright_green]")
                 sline()
+
+                # 🏷 MENTION MODE PROMPT
+                mention_cfg = ask_mention_mode()
+
                 header = ask_header_name()
                 payload = load_message_payload()
                 speed = ask_speed()
                 last = ask_last_name()
                 await send_payload_once(state.client, selected["id"], selected["name"], header, payload, last, speed,
-                                        mode="GROUP")
+                                        mention_cfg=mention_cfg, mode="GROUP")
             except Exception as e:
                 console.print(f"[dim red]⚠ AUTO-SKIPPED ERROR: {e}[/dim red]")
 
@@ -1580,7 +1716,7 @@ async def main_menu(state):
             sline()
 
 # ============================================================
-# 20. MAIN
+# 21. MAIN
 # ============================================================
 async def main():
     state = AppState()
