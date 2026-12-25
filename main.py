@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.1
-NEW: REAL WHATSAPP MENTION SYSTEM (GROUP MENTION SUPPORT)
+NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.3
+UPDATES:
+  ✅ MULTI-NUMBER UNDERSCORE FORMAT SUPPORT (917209101285_919805292784)
+  ✅ REAL MULTI-NUMBER WHATSAPP MENTION (mentionedJid + mentions)
+  ✅ MULTI-TARGET DIRECT SENDING
+  ✅ BLOCKED NUMBER FORCE-SEND
 """
 
-import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, uuid, inspect
+import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, uuid, inspect, re
 
 # ============================================================
 # 1. AUTO-INSTALL
@@ -132,17 +136,8 @@ def stylish_input(label, color="bright_green"):
     except Exception:
         return ""
 
-def stylish_input_hint(label, hint, color="bright_green"):
-    try:
-        lbl = str(label).upper()
-        hnt = str(hint).upper()
-        console.print(f"[dim bright_cyan]   ↳ {hnt}[/dim bright_cyan]", soft_wrap=True)
-        return stylish_input(lbl, color=color)
-    except Exception:
-        return ""
-
 # ============================================================
-# 4. AUTO COUNTRY CODE HELPER
+# 4. AUTO COUNTRY CODE + MULTI FORMAT PARSER
 # ============================================================
 def format_phone_number(raw):
     try:
@@ -162,6 +157,25 @@ def format_phone_number(raw):
         return digits
     except Exception:
         return ""
+
+def split_number_tokens(raw_str):
+    """
+    Splits numbers separated by:
+      _  ,  ;  space  newline  |
+    Example: 917209101285_919805292784
+    """
+    if not raw_str:
+        return []
+    return [x.strip() for x in re.split(r"[_,;\s|]+", str(raw_str)) if x.strip()]
+
+def parse_multiple_numbers(raw_str):
+    tokens = split_number_tokens(raw_str)
+    nums = []
+    for t in tokens:
+        n = format_phone_number(t)
+        if len(n) >= 10 and n not in nums:
+            nums.append(n)
+    return nums
 
 # ============================================================
 # 5. STYLISH SPLASH SCREEN & LOGO
@@ -187,7 +201,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9 🚀", style="bold bright_cyan")))
+        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.3 🚀", style="bold bright_cyan")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
     except Exception:
         pass
@@ -201,7 +215,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ BLOCKED-NUMBER BYPASS + MULTI-SESSION ENGINE ✦", style="bold bright_yellow")))
+        console.print(Align.center(Text("✦ MULTI-MENTION (_ FORMAT) + BLOCKED BYPASS ✦", style="bold bright_yellow")))
     except Exception:
         pass
     dline()
@@ -224,7 +238,7 @@ def show_stylish_splash():
         pass
 
     try:
-        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9 ✅", style="bold bright_green")))
+        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.3 ✅", style="bold bright_green")))
     except Exception:
         pass
     dline()
@@ -239,7 +253,7 @@ def show_logo(fast=False):
     print()
     try:
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9 ✦", style="bold bright_cyan")))
+        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.3 ✦", style="bold bright_cyan")))
     except Exception:
         pass
     dline()
@@ -294,7 +308,7 @@ async def send_with_animation(client, jid, full_text, media_path, media_type, mi
     return success
 
 # ============================================================
-# 7. INPUT HELPERS (CAPITAL + STYLISH)
+# 7. INPUT HELPERS
 # ============================================================
 def get_phone():
     console.print("[bold bright_yellow]📱 ENTER WHATSAPP NUMBER (COUNTRY CODE OPTIONAL)[/bold bright_yellow]")
@@ -330,26 +344,30 @@ def ask_speed():
             pass
         console.print("[bold red]❌ INVALID SPEED. ENTER NUMBER >= 0.[/bold red]")
 
-def ask_target_number():
+def ask_target_numbers():
+    console.print("[bold bright_yellow]📱 ENTER TARGET NUMBER(S) — MULTIPLE ALLOWED[/bold bright_yellow]")
+    console.print("[dim bright_cyan]EXAMPLE: 917209101285_919805292784 OR 7209101285,9876543210[/dim bright_cyan]")
+    sline()
     while True:
-        raw = stylish_input("TARGET NUMBER (COUNTRY CODE OPTIONAL)", color="bright_green")
-        num = format_phone_number(raw)
-        if len(num) >= 10:
-            console.print(f"[dim bright_cyan]📞 TARGET FORMATTED: +{num}[/dim bright_cyan]")
+        raw = stylish_input("TARGET NUMBER(S)", color="bright_green")
+        nums = parse_multiple_numbers(raw)
+        if nums:
+            console.print(f"[dim bright_cyan]📞 TARGETS FORMATTED ({len(nums)}): {', '.join('+' + n for n in nums)}[/dim bright_cyan]")
             sline()
-            return num
-        console.print("[bold red]❌ INVALID. DIGITS ONLY (10+).[/bold red]")
+            return nums
+        console.print("[bold red]❌ INVALID. ENTER AT LEAST ONE VALID NUMBER (10+ DIGITS).[/bold red]")
 
 def ask_mention_target():
     """
-    NEW: Ask the user who to mention in a group message.
-    Returns:
-        - ("phone", "919876543210") for a specific user
-        - ("all", None) for @all
-        - ("none", None) for no mention
+    Supports:
+      917209101285_919805292784
+      917209101285,919805292784
+      ALL
+      BLANK
     """
     console.print("[bold bright_yellow]👤 MENTION TARGET (OPTIONAL)[/bold bright_yellow]")
-    console.print("[dim bright_cyan]ENTER PHONE NUMBER TO MENTION, 'ALL' FOR @ALL, OR LEAVE BLANK FOR NONE[/dim bright_cyan]")
+    console.print("[dim bright_cyan]USE '_' OR ',' BETWEEN NUMBERS | 'ALL' FOR @ALL | BLANK = NONE[/dim bright_cyan]")
+    console.print("[dim bright_cyan]EXAMPLE: 917209101285_919805292784[/dim bright_cyan]")
     sline()
     raw = stylish_input("MENTION (BLANK=NO MENTION)", color="bright_cyan")
     if not raw:
@@ -361,19 +379,18 @@ def ask_mention_target():
         sline()
         return ("all", None)
 
-    # Treat as phone number
-    num = format_phone_number(raw)
-    if len(num) >= 10:
-        console.print(f"[dim bright_cyan]📞 MENTION FORMATTED: @{num}[/dim bright_cyan]")
+    nums = parse_multiple_numbers(raw)
+    if nums:
+        console.print(f"[dim bright_cyan]📞 MENTIONS FORMATTED ({len(nums)}): {' '.join('@' + n for n in nums)}[/dim bright_cyan]")
         sline()
-        return ("phone", num)
+        return ("multi", nums)
 
     console.print("[bold bright_red]❌ INVALID MENTION. USING NO MENTION.[/bold bright_red]")
     sline()
     return ("none", None)
 
 # ============================================================
-# 8. FILE PICKER (ALL CAPITAL)
+# 8. FILE PICKER
 # ============================================================
 def normalize_android_path(path):
     try:
@@ -899,7 +916,7 @@ async def fetch_groups_smart(client, live_groups):
     return list(groups.values())
 
 # ============================================================
-# 13. CORE SEND + BLOCKED NUMBER BYPASS + MENTION SUPPORT
+# 13. CORE SEND + BLOCKED BYPASS + REAL MENTION PROTOCOL
 # ============================================================
 def build_caption(header, body, last):
     parts = [p for p in (header, body, last) if p and str(p).strip()]
@@ -950,27 +967,38 @@ async def force_assert_sessions(client, jid):
 
 def build_text_payload_variants(jid, full_text, mentions=None, mention_all=False):
     """
-    Builds multiple payload variants. If mentions is provided (list of JIDs),
-    it will be included in the payload. If mention_all is True, it will be
-    included as well.
+    Real WhatsApp mention payloads:
+      - mentions: list of JIDs
+      - extendedTextMessage.contextInfo.mentionedJid: list of JIDs
+      - mentionAll flag + @all token
     """
     base_variants = [
         {"text": full_text},
-        {"extendedTextMessage": {"text": full_text}},
+        {
+            "extendedTextMessage": {
+                "text": full_text,
+                "contextInfo": {
+                    "mentionedJid": mentions or [],
+                    "isForwarded": True
+                }
+            }
+        },
         {
             "deviceSentMessage": {
                 "destinationJid": jid,
                 "message": {
                     "extendedTextMessage": {
                         "text": full_text,
-                        "contextInfo": {"isForwarded": True}
+                        "contextInfo": {
+                            "mentionedJid": mentions or [],
+                            "isForwarded": True
+                        }
                     }
                 }
             }
         },
     ]
 
-    # Add mention fields to each variant if needed
     enriched = []
     for v in base_variants:
         payload = dict(v)
@@ -978,6 +1006,8 @@ def build_text_payload_variants(jid, full_text, mentions=None, mention_all=False
             payload["mentions"] = mentions
         if mention_all:
             payload["mentionAll"] = True
+            if "extendedTextMessage" in payload:
+                payload["extendedTextMessage"].setdefault("contextInfo", {})["mentionAll"] = True
         enriched.append(payload)
     return enriched
 
@@ -1049,13 +1079,18 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
                     payload["mimetype"] = mime
                 if mentions:
                     payload["mentions"] = mentions
+                    payload["contextInfo"] = {"mentionedJid": mentions}
                 if mention_all:
                     payload["mentionAll"] = True
 
                 ok = await invoke_send_any(client, jid, payload, nonce)
                 if ok:
                     if media_type == "audio" and full_text:
-                        await invoke_send_any(client, jid, {"text": full_text, "mentions": mentions, "mentionAll": mention_all}, generate_valid_nonce())
+                        await invoke_send_any(
+                            client, jid,
+                            {"text": full_text, "mentions": mentions, "mentionAll": mention_all},
+                            generate_valid_nonce()
+                        )
                     return True
             else:
                 variants = build_text_payload_variants(jid, full_text, mentions=mentions, mention_all=mention_all)
@@ -1074,27 +1109,34 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
     return False
 
 # ============================================================
-# 14. INFINITE SEND LOOP (ALL CAPITAL + GREEN TEXT) + MENTION
+# 14. SEND LOOP (UNDERSCORE MULTI-MENTION SUPPORT)
 # ============================================================
 async def send_payload_once(client, jid, target_name, header, payload, last, speed,
                             mention_target=None, mention_type="none"):
     target_u = str(target_name).upper()
     lines = payload.get('lines', [])
 
-    # Determine mention JIDs and mentionAll flag
     mentions = None
     mention_all = False
+    mention_prefix = ""
 
-    if mention_type == "phone" and mention_target:
-        mention_jid = f"{mention_target}@s.whatsapp.net"
-        mentions = [mention_jid]
-        # Also prepend the @number token to the body text so WhatsApp displays the mention
-        mention_prefix = f"@{mention_target} "
+    if mention_type in ("phone", "multi") and mention_target:
+        nums = mention_target if isinstance(mention_target, list) else [mention_target]
+        mentions = []
+        prefixes = []
+        for n in nums:
+            n_str = str(n).strip()
+            if "@" in n_str:
+                jid_m = n_str if "@" in n_str else f"{n_str}@s.whatsapp.net"
+                mentions.append(jid_m)
+                prefixes.append("@" + n_str.split("@")[0] + " ")
+            else:
+                mentions.append(f"{n_str}@s.whatsapp.net")
+                prefixes.append(f"@{n_str} ")
+        mention_prefix = " ".join(prefixes)
     elif mention_type == "all":
         mention_all = True
         mention_prefix = "@all "
-    else:
-        mention_prefix = ""
 
     if lines:
         valid_lines = [ln for ln in lines if ln and str(ln).strip()]
@@ -1179,7 +1221,7 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
         sline()
 
 # ============================================================
-# 15. STYLISH MAIN MENU — ALL CAPITAL
+# 15. MAIN MENU
 # ============================================================
 def build_main_menu_renderable(state):
     status_color = "bright_green" if state.connected else "bright_red"
@@ -1204,7 +1246,7 @@ def build_main_menu_renderable(state):
     )
 
     content = Group(
-        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9 ⚡", style="bold bright_magenta")),
+        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.3 ⚡", style="bold bright_magenta")),
         Text.from_markup(f"[bright_cyan]STATUS:-[/bright_cyan] [{status_color}]{status_text.upper()}[/{status_color}]"),
         Text(""),
         tbl,
@@ -1235,7 +1277,6 @@ async def main_menu(state):
         except Exception:
             continue
 
-        # ---------- OPTION 1 ----------
         if choice == "1":
             try:
                 phone = get_phone()
@@ -1265,23 +1306,22 @@ async def main_menu(state):
             except Exception as e:
                 console.print(f"[dim red]⚠ AUTO-SKIPPED ERROR: {e}[/dim red]")
 
-        # ---------- OPTION 2 ----------
         elif choice == "2":
             try:
                 if not await auto_ensure_connected(state):
                     continue
-                target = ask_target_number()
+                targets = ask_target_numbers()
                 header = ask_header_name()
                 payload = load_message_payload()
                 speed = ask_speed()
                 last = ask_last_name()
-                # No mention in direct chats (mention system is for groups)
-                jid = f"{target}@s.whatsapp.net"
-                await send_payload_once(state.client, jid, target, header, payload, last, speed)
+
+                for t in targets:
+                    jid = f"{t}@s.whatsapp.net"
+                    await send_payload_once(state.client, jid, t, header, payload, last, speed)
             except Exception as e:
                 console.print(f"[dim red]⚠ AUTO-SKIPPED ERROR: {e}[/dim red]")
 
-        # ---------- OPTION 3 ----------
         elif choice == "3":
             try:
                 if not await auto_ensure_connected(state):
@@ -1331,7 +1371,6 @@ async def main_menu(state):
                 console.print(f"[bold bright_green]✅ GROUP: {str(selected['name']).upper()}[/bold bright_green]")
                 sline()
 
-                # NEW: Ask for mention target for the group
                 mention_type, mention_target = ask_mention_target()
 
                 header = ask_header_name()
@@ -1344,7 +1383,6 @@ async def main_menu(state):
             except Exception as e:
                 console.print(f"[dim red]⚠ AUTO-SKIPPED ERROR: {e}[/dim red]")
 
-        # ---------- QUIT ----------
         elif choice == "q":
             console.print("[bold bright_yellow]👋 EXITING... GOODBYE NADEEM![/bold bright_yellow]")
             dline()
