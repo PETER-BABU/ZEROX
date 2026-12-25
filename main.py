@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.4
+NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.5
 UPDATES:
-  ✅ NATIVE @ALL MENTION (nonJidMentions + mentionAll)
-  ✅ FALLBACK: FETCH GROUP PARTICIPANTS & MENTION ALL JIDS
-  ✅ REAL MULTI-NUMBER MENTION (underscore _ format)
-  ✅ MULTI-TARGET DIRECT SENDING
+  ✅ FIXED ALL MENTION FAILED (NATIVE @all + TAG-ALL FALLBACK + PLAIN FALLBACK)
+  ✅ CONNECTED ➤ REAL WHATSAPP USER NAME (READ FROM CREDS.JSON + CLIENT)
+  ✅ MULTI-NUMBER UNDERSCORE FORMAT (917209101285_919805292784)
   ✅ BLOCKED NUMBER FORCE-SEND
 """
 
-import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, uuid, inspect, re
+import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, uuid, inspect, re, json
 
 # ============================================================
 # 1. AUTO-INSTALL
@@ -197,7 +196,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.4 🚀", style="bold bright_cyan")))
+        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.5 🚀", style="bold bright_cyan")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
     except Exception:
         pass
@@ -211,7 +210,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ NATIVE @ALL + MULTI-MENTION + BLOCKED BYPASS ✦", style="bold bright_yellow")))
+        console.print(Align.center(Text("✦ NATIVE @ALL + TAG-ALL FALLBACK + REAL USER NAME ✦", style="bold bright_yellow")))
     except Exception:
         pass
     dline()
@@ -234,7 +233,7 @@ def show_stylish_splash():
         pass
 
     try:
-        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.4 ✅", style="bold bright_green")))
+        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.5 ✅", style="bold bright_green")))
     except Exception:
         pass
     dline()
@@ -249,7 +248,7 @@ def show_logo(fast=False):
     print()
     try:
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.4 ✦", style="bold bright_cyan")))
+        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.5 ✦", style="bold bright_cyan")))
     except Exception:
         pass
     dline()
@@ -630,7 +629,6 @@ def parse_group_obj(g, fallback_id=None):
     return None, None
 
 def extract_participants_from_group_obj(g):
-    """Extracts participant JIDs from a group object/dict."""
     participants = []
     try:
         p_list = None
@@ -697,9 +695,11 @@ def extract_groups_from_client(client):
     return list(groups.values())
 
 async def fetch_group_participants(client, group_jid):
-    """Try multiple methods to fetch participants of a group."""
-    # 1. Direct group metadata methods
-    for method_name in ("group_metadata", "fetch_group_metadata", "get_group_metadata", "group_metadata_raw"):
+    for method_name in (
+        "group_metadata", "fetch_group_metadata", "get_group_metadata",
+        "group_metadata_raw", "get_group_info", "fetch_group_info",
+        "group_fetch_metadata"
+    ):
         fn = getattr(client, method_name, None)
         if callable(fn):
             try:
@@ -712,18 +712,55 @@ async def fetch_group_participants(client, group_jid):
             except Exception:
                 pass
 
-    # 2. Search live store groups
     for g in extract_groups_from_client(client):
-        if g["id"] == group_jid and g.get("participants"):
+        if g.get("id") == group_jid and g.get("participants"):
             return g["participants"]
+
+    try:
+        groups_obj = getattr(client, "groups", None)
+        if isinstance(groups_obj, dict) and group_jid in groups_obj:
+            return extract_participants_from_group_obj(groups_obj[group_jid])
+    except Exception:
+        pass
 
     return []
 
 # ============================================================
-# 10. USER NAME EXTRACTOR
+# 10. USER NAME EXTRACTOR (FIXED: READS CREDS.JSON + CLIENT)
 # ============================================================
+def get_self_jid(client):
+    try:
+        me = None
+        creds = getattr(client, "creds", None) or getattr(client, "auth_state", None)
+        if creds:
+            me = getattr(creds, "me", None) or (creds.get("me") if isinstance(creds, dict) else None)
+        if me:
+            if isinstance(me, dict):
+                return str(me.get("id", "")).split(":")[0]
+            return str(getattr(me, "id", "")).split(":")[0]
+    except Exception:
+        pass
+    return ""
+
 def extract_user_name(client):
     candidates = []
+
+    # 1. Direct creds.json file read (most reliable)
+    try:
+        creds_path = os.path.join("./nadeem_auth", "creds.json")
+        if os.path.isfile(creds_path):
+            with open(creds_path, "r", encoding="utf-8", errors="ignore") as f:
+                data = json.load(f)
+            me = data.get("me") or {}
+            if isinstance(me, dict):
+                for k in ("name", "notify", "verifiedName", "verified_name", "pushName", "id"):
+                    v = me.get(k)
+                    if v:
+                        candidates.append(str(v))
+    except Exception:
+        pass
+
+    # 2. Client attributes
     try:
         for attr in ["user", "creds", "auth_state", "authState", "state", "store", "me"]:
             try:
@@ -731,22 +768,22 @@ def extract_user_name(client):
                 if not obj:
                     continue
                 if isinstance(obj, dict):
-                    for k in ("name", "notify", "verifiedName", "pushName", "id"):
+                    for k in ("name", "notify", "verifiedName", "verified_name", "pushName", "id"):
                         if obj.get(k):
                             candidates.append(str(obj.get(k)))
                     me = obj.get("me")
                     if isinstance(me, dict):
-                        for k in ("name", "notify", "verifiedName", "id"):
+                        for k in ("name", "notify", "verifiedName", "verified_name", "pushName", "id"):
                             if me.get(k):
                                 candidates.append(str(me.get(k)))
                 else:
-                    for k in ("name", "notify", "verifiedName", "pushName", "id"):
+                    for k in ("name", "notify", "verifiedName", "verified_name", "pushName", "id"):
                         v = getattr(obj, k, None)
                         if v:
                             candidates.append(str(v))
                     me = getattr(obj, "me", None)
                     if me:
-                        for k in ("name", "notify", "verifiedName", "id"):
+                        for k in ("name", "notify", "verifiedName", "verified_name", "pushName", "id"):
                             v = getattr(me, k, None)
                             if v:
                                 candidates.append(str(v))
@@ -755,12 +792,23 @@ def extract_user_name(client):
     except Exception:
         pass
 
+    # Clean candidates: prefer actual name, fallback to phone number
     for c in candidates:
         c = c.strip()
-        if c and c.lower() not in ("none", "null") and len(c) > 1:
-            if not c.replace("@s.whatsapp.net", "").replace("@c.us", "").isdigit():
-                return c.upper()
-    return candidates[0].upper() if candidates else "WHATSAPP USER"
+        if not c or c.lower() in ("none", "null"):
+            continue
+        # If it's a JID, extract phone number
+        if "@s.whatsapp.net" in c or "@c.us" in c:
+            num = c.split("@")[0].split(":")[0]
+            if num.isdigit():
+                return num
+        if not c.isdigit() and len(c) > 1:
+            return c.upper()
+    for c in candidates:
+        c = c.strip()
+        if c.isdigit() and len(c) >= 10:
+            return c
+    return "WHATSAPP USER"
 
 # ============================================================
 # 11. PAIRING & AUTO-CONNECT
@@ -966,7 +1014,7 @@ async def fetch_groups_smart(client, live_groups):
     return list(groups.values())
 
 # ============================================================
-# 13. CORE SEND + BLOCKED BYPASS + NATIVE @ALL + PARTICIPANT MENTIONS
+# 13. CORE SEND + BLOCKED BYPASS + ALL MENTION FIX
 # ============================================================
 def build_caption(header, body, last):
     parts = [p for p in (header, body, last) if p and str(p).strip()]
@@ -1015,27 +1063,96 @@ async def force_assert_sessions(client, jid):
     except Exception:
         pass
 
-def build_text_payload_variants(jid, full_text, mentions=None, mention_all=False, participant_jids=None):
+def build_mention_all_variants(jid, full_text):
     """
-    Real WhatsApp mention payloads:
-      - Native @all: mentionAll + contextInfo.nonJidMentions=1 + @all in text
-      - Participant mentions: mentions list + contextInfo.mentionedJid
+    Native @all variants: mentionAll flag + contextInfo.nonJidMentions.
+    No participant JIDs listed (this was causing FAILED).
     """
-    # If mention_all, add participant JIDs as fallback mentions
-    effective_mentions = mentions or []
-    if mention_all and participant_jids:
-        effective_mentions = list(set(effective_mentions + participant_jids))
+    return [
+        {"text": full_text, "mentionAll": True},
+        {"text": full_text, "contextInfo": {"nonJidMentions": 1}},
+        {"extendedTextMessage": {"text": full_text, "contextInfo": {"nonJidMentions": 1}}},
+        {
+            "deviceSentMessage": {
+                "destinationJid": jid,
+                "message": {
+                    "extendedTextMessage": {
+                        "text": full_text,
+                        "contextInfo": {"nonJidMentions": 1}
+                    }
+                }
+            }
+        },
+    ]
 
-    base_variants = [
+def build_tag_all_variants(jid, full_text, participant_jids, self_jid=""):
+    """
+    Fallback: mention each valid member individually.
+    Filters self and non-phone JIDs; max 50 mentions.
+    """
+    mentions = []
+    prefixes = []
+    for p in participant_jids:
+        p_str = str(p).strip()
+        if "@s.whatsapp.net" not in p_str and "@c.us" not in p_str:
+            continue  # skip LIDs/invalid
+        num = p_str.split("@")[0].split(":")[0]
+        if not num.isdigit() or len(num) < 10:
+            continue
+        if self_jid and num == self_jid:
+            continue  # skip own JID
+        jid_m = f"{num}@s.whatsapp.net"
+        if jid_m in mentions:
+            continue
+        mentions.append(jid_m)
+        prefixes.append(f"@{num}")
+        if len(mentions) >= 50:
+            break
+
+    if not mentions:
+        return []
+
+    text_with_tags = " ".join(prefixes) + " " + full_text
+
+    return [
+        {"text": text_with_tags, "mentions": mentions},
+        {
+            "text": text_with_tags,
+            "contextInfo": {"mentionedJid": mentions}
+        },
+        {
+            "extendedTextMessage": {
+                "text": text_with_tags,
+                "contextInfo": {"mentionedJid": mentions}
+            }
+        },
+        {
+            "deviceSentMessage": {
+                "destinationJid": jid,
+                "message": {
+                    "extendedTextMessage": {
+                        "text": text_with_tags,
+                        "contextInfo": {"mentionedJid": mentions}
+                    }
+                }
+            }
+        },
+    ]
+
+def build_plain_variants(jid, full_text):
+    return [
         {"text": full_text},
+        {"extendedTextMessage": {"text": full_text}},
+    ]
+
+def build_specific_mention_variants(jid, full_text, mentions):
+    return [
+        {"text": full_text, "mentions": mentions},
+        {"text": full_text, "contextInfo": {"mentionedJid": mentions}},
         {
             "extendedTextMessage": {
                 "text": full_text,
-                "contextInfo": {
-                    "mentionedJid": effective_mentions,
-                    "nonJidMentions": 1 if mention_all else 0,
-                    "isForwarded": True
-                }
+                "contextInfo": {"mentionedJid": mentions}
             }
         },
         {
@@ -1044,28 +1161,12 @@ def build_text_payload_variants(jid, full_text, mentions=None, mention_all=False
                 "message": {
                     "extendedTextMessage": {
                         "text": full_text,
-                        "contextInfo": {
-                            "mentionedJid": effective_mentions,
-                            "nonJidMentions": 1 if mention_all else 0,
-                            "isForwarded": True
-                        }
+                        "contextInfo": {"mentionedJid": mentions}
                     }
                 }
             }
         },
     ]
-
-    enriched = []
-    for v in base_variants:
-        payload = dict(v)
-        if effective_mentions:
-            payload["mentions"] = effective_mentions
-        if mention_all:
-            payload["mentionAll"] = True
-            if "extendedTextMessage" in payload:
-                payload["extendedTextMessage"].setdefault("contextInfo", {})["nonJidMentions"] = 1
-        enriched.append(payload)
-    return enriched
 
 async def invoke_send_any(client, jid, payload, nonce):
     send_fns = []
@@ -1116,71 +1217,89 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
     await force_assert_sessions(client, jid)
     await asyncio.sleep(0.25)
 
-    # For ALL mention, ensure participants are fetched
+    self_jid = get_self_jid(client)
     participant_jids = group_participants or []
     if mention_all and not participant_jids:
         participant_jids = await fetch_group_participants(client, jid)
 
-    for attempt in range(4):
-        nonce = generate_valid_nonce()
+    # ---------- MEDIA ----------
+    if media_path and media_type and os.path.isfile(media_path):
         try:
-            if media_path and media_type and os.path.isfile(media_path):
-                try:
-                    with open(media_path, "rb") as f:
-                        data = f.read()
-                except Exception:
-                    await asyncio.sleep(1.0)
-                    continue
-                payload = {media_type: data}
-                if media_type != "audio" and full_text:
-                    payload["caption"] = full_text
-                if media_type == "document":
-                    payload["fileName"] = os.path.basename(media_path)
-                    payload["mimetype"] = mime or "application/octet-stream"
-                elif mime:
-                    payload["mimetype"] = mime
-                if mentions:
-                    payload["mentions"] = mentions
-                    payload["contextInfo"] = {"mentionedJid": mentions}
-                if mention_all:
-                    payload["mentionAll"] = True
-                    payload["contextInfo"] = payload.get("contextInfo", {})
-                    payload["contextInfo"]["nonJidMentions"] = 1
-                    if participant_jids:
-                        payload["mentions"] = participant_jids
-                        payload["contextInfo"]["mentionedJid"] = participant_jids
-
-                ok = await invoke_send_any(client, jid, payload, nonce)
-                if ok:
-                    if media_type == "audio" and full_text:
-                        await invoke_send_any(
-                            client, jid,
-                            {"text": full_text, "mentions": mentions, "mentionAll": mention_all},
-                            generate_valid_nonce()
-                        )
-                    return True
-            else:
-                variants = build_text_payload_variants(
-                    jid, full_text,
-                    mentions=mentions, mention_all=mention_all,
-                    participant_jids=participant_jids
-                )
-                for idx, payload in enumerate(variants):
-                    ok = await invoke_send_any(client, jid, payload, nonce)
-                    if ok:
-                        return True
-                    if idx == 0:
-                        await reset_signal_session(client, jid)
-                        await force_assert_sessions(client, jid)
-                        await asyncio.sleep(0.15)
+            with open(media_path, "rb") as f:
+                data = f.read()
         except Exception:
-            pass
+            return False
 
+        base_payload = {media_type: data}
+        if media_type != "audio" and full_text:
+            base_payload["caption"] = full_text
+        if media_type == "document":
+            base_payload["fileName"] = os.path.basename(media_path)
+            base_payload["mimetype"] = mime or "application/octet-stream"
+        elif mime:
+            base_payload["mimetype"] = mime
+
+        if mention_all:
+            # Try native @all
+            for extra in [{"mentionAll": True}, {"contextInfo": {"nonJidMentions": 1}}, {}]:
+                payload = dict(base_payload)
+                payload.update(extra)
+                if await invoke_send_any(client, jid, payload, generate_valid_nonce()):
+                    return True
+            # Try tagAll
+            tag_variants = build_tag_all_variants(jid, "", participant_jids, self_jid)
+            for tv in tag_variants:
+                payload = dict(base_payload)
+                payload.update(tv)
+                if await invoke_send_any(client, jid, payload, generate_valid_nonce()):
+                    return True
+            return False
+        else:
+            if mentions:
+                base_payload["mentions"] = mentions
+                base_payload["contextInfo"] = {"mentionedJid": mentions}
+            for attempt in range(4):
+                if await invoke_send_any(client, jid, base_payload, generate_valid_nonce()):
+                    if media_type == "audio" and full_text:
+                        await invoke_send_any(client, jid, {"text": full_text}, generate_valid_nonce())
+                    return True
+                await asyncio.sleep(1.0)
+            return False
+
+    # ---------- TEXT ----------
+    if mention_all:
+        # 1) Native @all (no participant JIDs)
+        for v in build_mention_all_variants(jid, full_text):
+            if await invoke_send_any(client, jid, v, generate_valid_nonce()):
+                return True
+
+        # 2) Tag-All fallback (individual valid phone JIDs)
+        tag_variants = build_tag_all_variants(jid, full_text, participant_jids, self_jid)
+        for v in tag_variants:
+            if await invoke_send_any(client, jid, v, generate_valid_nonce()):
+                return True
+
+        # 3) Plain @all text fallback (never fail)
+        for v in build_plain_variants(jid, full_text):
+            if await invoke_send_any(client, jid, v, generate_valid_nonce()):
+                return True
+        return False
+
+    # Specific mentions or no mention
+    variants = build_specific_mention_variants(jid, full_text, mentions) if mentions else build_plain_variants(jid, full_text)
+    for attempt in range(4):
+        for idx, payload in enumerate(variants):
+            if await invoke_send_any(client, jid, payload, generate_valid_nonce()):
+                return True
+            if idx == 0:
+                await reset_signal_session(client, jid)
+                await force_assert_sessions(client, jid)
+                await asyncio.sleep(0.15)
         await asyncio.sleep(1.2)
     return False
 
 # ============================================================
-# 14. SEND LOOP (ALL MENTION FIXED)
+# 14. SEND LOOP
 # ============================================================
 async def send_payload_once(client, jid, target_name, header, payload, last, speed,
                             mention_target=None, mention_type="none", group_participants=None):
@@ -1207,15 +1326,9 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
         mention_prefix = " ".join(prefixes)
     elif mention_type == "all":
         mention_all = True
-        # Native @all token
         mention_prefix = "@all "
-        # Fetch participants if not provided
         if not participant_jids:
             participant_jids = await fetch_group_participants(client, jid)
-        if participant_jids:
-            console.print(f"[dim bright_cyan]👥 ALL MENTION: {len(participant_jids)} PARTICIPANTS FOUND[/dim bright_cyan]")
-        else:
-            console.print("[dim yellow]⚠ NO PARTICIPANTS FETCHED — USING NATIVE @ALL ONLY[/dim yellow]")
 
     if lines:
         valid_lines = [ln for ln in lines if ln and str(ln).strip()]
@@ -1310,7 +1423,7 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
 # ============================================================
 def build_main_menu_renderable(state):
     status_color = "bright_green" if state.connected else "bright_red"
-    status_text = f"CONNECTED: {state.user_name}" if state.connected else "NOT CONNECTED"
+    status_text = f"CONNECTED ➤ {state.user_name}" if state.connected else "NOT CONNECTED"
 
     tbl = Table(
         box=box.SQUARE,
@@ -1331,7 +1444,7 @@ def build_main_menu_renderable(state):
     )
 
     content = Group(
-        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.4 ⚡", style="bold bright_magenta")),
+        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.5 ⚡", style="bold bright_magenta")),
         Text.from_markup(f"[bright_cyan]STATUS:-[/bright_cyan] [{status_color}]{status_text.upper()}[/{status_color}]"),
         Text(""),
         tbl,
