@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.6
+NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.7
 UPDATES:
-  ✅ REAL @ALL MENTION FIXED (nonJidMentions + extendedTextMessage PRIORITY)
-  ✅ DECORATIVE LINE ABOVE TITLE
+  ✅ REAL @ALL MENTION NOTIFICATION (NATIVE PROTOCOL + TAG-ALL FALLBACK)
+  ✅ SUPPORTS _ / - , SPACE AS SEPARATORS WITH AUTO SPACE REMOVAL
   ✅ REAL WHATSAPP USER NAME IN STATUS
-  ✅ MULTI-NUMBER MENTION (917209101285_919805292784)
+  ✅ DECORATIVE LINE ABOVE TITLE
   ✅ BLOCKED NUMBER FORCE-SEND
 """
 
@@ -138,11 +138,13 @@ def stylish_input(label, color="bright_green"):
         return ""
 
 # ============================================================
-# 4. AUTO COUNTRY CODE + MULTI FORMAT PARSER
+# 4. AUTO COUNTRY CODE + MULTI FORMAT PARSER (UPDATED)
 # ============================================================
 def format_phone_number(raw):
     try:
-        digits = "".join(c for c in str(raw) if c.isdigit())
+        # Remove all spaces first
+        raw_clean = re.sub(r"\s+", "", str(raw))
+        digits = "".join(c for c in raw_clean if c.isdigit())
         if not digits:
             return ""
         if digits.startswith("00"):
@@ -160,9 +162,13 @@ def format_phone_number(raw):
         return ""
 
 def split_number_tokens(raw_str):
+    """
+    Splits numbers separated by _ , ; / - space | newline
+    """
     if not raw_str:
         return []
-    return [x.strip() for x in re.split(r"[_,;\s|]+", str(raw_str)) if x.strip()]
+    # Include _ / - , ; | and whitespace as separators
+    return [x.strip() for x in re.split(r"[_,;\s|/\-]+", str(raw_str)) if x.strip()]
 
 def parse_multiple_numbers(raw_str):
     tokens = split_number_tokens(raw_str)
@@ -197,7 +203,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.6 🚀", style="bold bright_cyan")))
+        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.7 🚀", style="bold bright_cyan")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
     except Exception:
         pass
@@ -237,7 +243,7 @@ def show_stylish_splash():
         pass
 
     try:
-        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.6 ✅", style="bold bright_green")))
+        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.7 ✅", style="bold bright_green")))
     except Exception:
         pass
     dline()
@@ -255,7 +261,7 @@ def show_logo(fast=False):
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.6 ✦", style="bold bright_cyan")))
+        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.7 ✦", style="bold bright_cyan")))
     except Exception:
         pass
     dline()
@@ -353,6 +359,7 @@ def ask_speed():
 
 def ask_target_numbers():
     console.print("[bold bright_yellow]📱 ENTER TARGET NUMBER(S) — MULTIPLE ALLOWED[/bold bright_yellow]")
+    console.print("[dim bright_cyan]USE _ / - , OR SPACE BETWEEN NUMBERS[/dim bright_cyan]")
     console.print("[dim bright_cyan]EXAMPLE: 917209101285_919805292784 OR 7209101285,9876543210[/dim bright_cyan]")
     sline()
     while True:
@@ -366,7 +373,7 @@ def ask_target_numbers():
 
 def ask_mention_target():
     console.print("[bold bright_yellow]👤 MENTION TARGET (OPTIONAL)[/bold bright_yellow]")
-    console.print("[dim bright_cyan]USE '_' OR ',' BETWEEN NUMBERS | 'ALL' FOR @ALL | BLANK = NONE[/dim bright_cyan]")
+    console.print("[dim bright_cyan]USE _ / - , OR SPACE BETWEEN NUMBERS | 'ALL' FOR @ALL | BLANK = NONE[/dim bright_cyan]")
     console.print("[dim bright_cyan]EXAMPLE: 917209101285_919805292784[/dim bright_cyan]")
     sline()
     raw = stylish_input("MENTION (BLANK=NO MENTION)", color="bright_cyan")
@@ -1068,8 +1075,8 @@ async def force_assert_sessions(client, jid):
 
 def build_mention_all_variants(jid, full_text):
     """
-    Native @all variants. Priority: extendedTextMessage with contextInfo.nonJidMentions.
-    This matches the underlying protobuf structure Baileys uses for mentionAll.
+    Native @all variants as per protocol:
+    contextInfo.nonJidMentions = 1, NO participant JIDs.
     """
     return [
         {
@@ -1265,15 +1272,18 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
             return False
 
     if mention_all:
+        # 1) Native @all (no participant JIDs)
         for v in build_mention_all_variants(jid, full_text):
             if await invoke_send_any(client, jid, v, generate_valid_nonce()):
                 return True
 
+        # 2) Tag-All fallback (individual valid phone JIDs)
         tag_variants = build_tag_all_variants(jid, full_text, participant_jids, self_jid)
         for v in tag_variants:
             if await invoke_send_any(client, jid, v, generate_valid_nonce()):
                 return True
 
+        # 3) Plain @all text fallback (never fail)
         for v in build_plain_variants(jid, full_text):
             if await invoke_send_any(client, jid, v, generate_valid_nonce()):
                 return True
@@ -1437,7 +1447,7 @@ def build_main_menu_renderable(state):
     )
 
     content = Group(
-        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.6 ⚡", style="bold bright_magenta")),
+        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.7 ⚡", style="bold bright_magenta")),
         Text.from_markup(f"[bright_cyan]STATUS:-[/bright_cyan] [{status_color}]{status_text.upper()}[/{status_color}]"),
         Text(""),
         tbl,
