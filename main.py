@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.7
+NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.8
 UPDATES:
-  ✅ REAL @ALL MENTION NOTIFICATION (NATIVE PROTOCOL + TAG-ALL FALLBACK)
-  ✅ SUPPORTS _ / - , SPACE AS SEPARATORS WITH AUTO SPACE REMOVAL
+  ✅ REAL @ALL MENTION (mention_all=True PROTOCOL)
+  ✅ AUTO CLEAN SPACES & SYMBOLS IN NUMBERS (_ / - , space)
   ✅ REAL WHATSAPP USER NAME IN STATUS
   ✅ DECORATIVE LINE ABOVE TITLE
   ✅ BLOCKED NUMBER FORCE-SEND
@@ -138,11 +138,10 @@ def stylish_input(label, color="bright_green"):
         return ""
 
 # ============================================================
-# 4. AUTO COUNTRY CODE + MULTI FORMAT PARSER (UPDATED)
+# 4. AUTO COUNTRY CODE + MULTI FORMAT PARSER (CLEAN SPACES/SYMBOLS)
 # ============================================================
 def format_phone_number(raw):
     try:
-        # Remove all spaces first
         raw_clean = re.sub(r"\s+", "", str(raw))
         digits = "".join(c for c in raw_clean if c.isdigit())
         if not digits:
@@ -162,12 +161,8 @@ def format_phone_number(raw):
         return ""
 
 def split_number_tokens(raw_str):
-    """
-    Splits numbers separated by _ , ; / - space | newline
-    """
     if not raw_str:
         return []
-    # Include _ / - , ; | and whitespace as separators
     return [x.strip() for x in re.split(r"[_,;\s|/\-]+", str(raw_str)) if x.strip()]
 
 def parse_multiple_numbers(raw_str):
@@ -203,7 +198,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.7 🚀", style="bold bright_cyan")))
+        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.8 🚀", style="bold bright_cyan")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
     except Exception:
         pass
@@ -216,7 +211,6 @@ def show_stylish_splash():
 
     print()
     try:
-        # Decorative line above title
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
@@ -243,7 +237,7 @@ def show_stylish_splash():
         pass
 
     try:
-        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.7 ✅", style="bold bright_green")))
+        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.8 ✅", style="bold bright_green")))
     except Exception:
         pass
     dline()
@@ -257,11 +251,10 @@ def show_logo(fast=False):
         sys.stdout.write(color + Style.BRIGHT + line + Style.RESET_ALL + "\n")
     print()
     try:
-        # Decorative line above title
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.7 ✦", style="bold bright_cyan")))
+        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.8 ✦", style="bold bright_cyan")))
     except Exception:
         pass
     dline()
@@ -360,7 +353,7 @@ def ask_speed():
 def ask_target_numbers():
     console.print("[bold bright_yellow]📱 ENTER TARGET NUMBER(S) — MULTIPLE ALLOWED[/bold bright_yellow]")
     console.print("[dim bright_cyan]USE _ / - , OR SPACE BETWEEN NUMBERS[/dim bright_cyan]")
-    console.print("[dim bright_cyan]EXAMPLE: 917209101285_919805292784 OR 7209101285,9876543210[/dim bright_cyan]")
+    console.print("[dim bright_cyan]EXAMPLE: 917209101285_919805292784[/dim bright_cyan]")
     sline()
     while True:
         raw = stylish_input("TARGET NUMBER(S)", color="bright_green")
@@ -1024,7 +1017,7 @@ async def fetch_groups_smart(client, live_groups):
     return list(groups.values())
 
 # ============================================================
-# 13. CORE SEND + BLOCKED BYPASS + ALL MENTION FIX
+# 13. CORE SEND + BLOCKED BYPASS + REAL MENTION FIX
 # ============================================================
 def build_caption(header, body, last):
     parts = [p for p in (header, body, last) if p and str(p).strip()]
@@ -1073,110 +1066,7 @@ async def force_assert_sessions(client, jid):
     except Exception:
         pass
 
-def build_mention_all_variants(jid, full_text):
-    """
-    Native @all variants as per protocol:
-    contextInfo.nonJidMentions = 1, NO participant JIDs.
-    """
-    return [
-        {
-            "extendedTextMessage": {
-                "text": full_text,
-                "contextInfo": {"nonJidMentions": 1}
-            }
-        },
-        {"text": full_text, "contextInfo": {"nonJidMentions": 1}},
-        {"text": full_text, "mentionAll": True},
-        {
-            "deviceSentMessage": {
-                "destinationJid": jid,
-                "message": {
-                    "extendedTextMessage": {
-                        "text": full_text,
-                        "contextInfo": {"nonJidMentions": 1}
-                    }
-                }
-            }
-        },
-    ]
-
-def build_tag_all_variants(jid, full_text, participant_jids, self_jid=""):
-    mentions = []
-    prefixes = []
-    for p in participant_jids:
-        p_str = str(p).strip()
-        if "@s.whatsapp.net" not in p_str and "@c.us" not in p_str:
-            continue
-        num = p_str.split("@")[0].split(":")[0]
-        if not num.isdigit() or len(num) < 10:
-            continue
-        if self_jid and num == self_jid:
-            continue
-        jid_m = f"{num}@s.whatsapp.net"
-        if jid_m in mentions:
-            continue
-        mentions.append(jid_m)
-        prefixes.append(f"@{num}")
-        if len(mentions) >= 50:
-            break
-
-    if not mentions:
-        return []
-
-    text_with_tags = " ".join(prefixes) + " " + full_text
-
-    return [
-        {"text": text_with_tags, "mentions": mentions},
-        {"text": text_with_tags, "contextInfo": {"mentionedJid": mentions}},
-        {
-            "extendedTextMessage": {
-                "text": text_with_tags,
-                "contextInfo": {"mentionedJid": mentions}
-            }
-        },
-        {
-            "deviceSentMessage": {
-                "destinationJid": jid,
-                "message": {
-                    "extendedTextMessage": {
-                        "text": text_with_tags,
-                        "contextInfo": {"mentionedJid": mentions}
-                    }
-                }
-            }
-        },
-    ]
-
-def build_plain_variants(jid, full_text):
-    return [
-        {"text": full_text},
-        {"extendedTextMessage": {"text": full_text}},
-    ]
-
-def build_specific_mention_variants(jid, full_text, mentions):
-    return [
-        {"text": full_text, "mentions": mentions},
-        {"text": full_text, "contextInfo": {"mentionedJid": mentions}},
-        {
-            "extendedTextMessage": {
-                "text": full_text,
-                "contextInfo": {"mentionedJid": mentions}
-            }
-        },
-        {
-            "deviceSentMessage": {
-                "destinationJid": jid,
-                "message": {
-                    "extendedTextMessage": {
-                        "text": full_text,
-                        "contextInfo": {"mentionedJid": mentions}
-                    }
-                }
-            }
-        },
-    ]
-
-async def invoke_send_any(client, jid, payload, nonce):
+async def invoke_send_any(client, jid, payload, nonce=None):
     send_fns = []
     for name in ("send_message", "sendMessage"):
         fn = getattr(client, name, None)
@@ -1187,21 +1077,12 @@ async def invoke_send_any(client, jid, payload, nonce):
         return False
 
     for fn in send_fns:
-        try:
-            sig = inspect.signature(fn)
-            params = list(sig.parameters.keys())
-        except Exception:
-            params = []
-
         attempts = []
-        if "jid" in params and ("content" in params or "message" in params):
-            kw = {"content": payload} if "content" in params else {"message": payload}
-            attempts.append(lambda f=fn, k=kw: f(jid=jid, **k, nonce=nonce))
-            attempts.append(lambda f=fn, k=kw: f(jid=jid, **k))
-        attempts.append(lambda f=fn: f(jid, payload, {"nonce": nonce}))
         attempts.append(lambda f=fn: f(jid, payload))
+        if nonce:
+            attempts.append(lambda f=fn: f(jid, payload, {"nonce": nonce}))
         attempts.append(lambda f=fn: f(jid=jid, message=payload))
-        attempts.append(lambda f=fn: f(jid, payload, nonce))
+        attempts.append(lambda f=fn: f(jid=jid, content=payload))
 
         for call in attempts:
             try:
@@ -1230,6 +1111,7 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
     if mention_all and not participant_jids:
         participant_jids = await fetch_group_participants(client, jid)
 
+    # ---------- MEDIA ----------
     if media_path and media_type and os.path.isfile(media_path):
         try:
             with open(media_path, "rb") as f:
@@ -1237,68 +1119,33 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
         except Exception:
             return False
 
-        base_payload = {media_type: data}
+        payload = {media_type: data}
         if media_type != "audio" and full_text:
-            base_payload["caption"] = full_text
+            payload["caption"] = full_text
         if media_type == "document":
-            base_payload["fileName"] = os.path.basename(media_path)
-            base_payload["mimetype"] = mime or "application/octet-stream"
+            payload["fileName"] = os.path.basename(media_path)
+            payload["mimetype"] = mime or "application/octet-stream"
         elif mime:
-            base_payload["mimetype"] = mime
+            payload["mimetype"] = mime
 
         if mention_all:
-            for extra in [{"contextInfo": {"nonJidMentions": 1}}, {"mentionAll": True}, {}]:
-                payload = dict(base_payload)
-                payload.update(extra)
-                if await invoke_send_any(client, jid, payload, generate_valid_nonce()):
-                    return True
-            tag_variants = build_tag_all_variants(jid, "", participant_jids, self_jid)
-            for tv in tag_variants:
-                payload = dict(base_payload)
-                payload.update(tv)
-                if await invoke_send_any(client, jid, payload, generate_valid_nonce()):
-                    return True
-            return False
-        else:
-            if mentions:
-                base_payload["mentions"] = mentions
-                base_payload["contextInfo"] = {"mentionedJid": mentions}
-            for attempt in range(4):
-                if await invoke_send_any(client, jid, base_payload, generate_valid_nonce()):
-                    if media_type == "audio" and full_text:
-                        await invoke_send_any(client, jid, {"text": full_text}, generate_valid_nonce())
-                    return True
-                await asyncio.sleep(1.0)
-            return False
+            payload["mention_all"] = True
+        if mentions:
+            payload["mentions"] = mentions
 
-    if mention_all:
-        # 1) Native @all (no participant JIDs)
-        for v in build_mention_all_variants(jid, full_text):
-            if await invoke_send_any(client, jid, v, generate_valid_nonce()):
-                return True
-
-        # 2) Tag-All fallback (individual valid phone JIDs)
-        tag_variants = build_tag_all_variants(jid, full_text, participant_jids, self_jid)
-        for v in tag_variants:
-            if await invoke_send_any(client, jid, v, generate_valid_nonce()):
-                return True
-
-        # 3) Plain @all text fallback (never fail)
-        for v in build_plain_variants(jid, full_text):
-            if await invoke_send_any(client, jid, v, generate_valid_nonce()):
-                return True
+        if await invoke_send_any(client, jid, payload):
+            return True
         return False
 
-    variants = build_specific_mention_variants(jid, full_text, mentions) if mentions else build_plain_variants(jid, full_text)
-    for attempt in range(4):
-        for idx, payload in enumerate(variants):
-            if await invoke_send_any(client, jid, payload, generate_valid_nonce()):
-                return True
-            if idx == 0:
-                await reset_signal_session(client, jid)
-                await force_assert_sessions(client, jid)
-                await asyncio.sleep(0.15)
-        await asyncio.sleep(1.2)
+    # ---------- TEXT ----------
+    payload = {"text": full_text}
+    if mention_all:
+        payload["mention_all"] = True
+    if mentions:
+        payload["mentions"] = mentions
+
+    if await invoke_send_any(client, jid, payload):
+        return True
     return False
 
 # ============================================================
@@ -1447,7 +1294,7 @@ def build_main_menu_renderable(state):
     )
 
     content = Group(
-        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.7 ⚡", style="bold bright_magenta")),
+        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.8 ⚡", style="bold bright_magenta")),
         Text.from_markup(f"[bright_cyan]STATUS:-[/bright_cyan] [{status_color}]{status_text.upper()}[/{status_color}]"),
         Text(""),
         tbl,
