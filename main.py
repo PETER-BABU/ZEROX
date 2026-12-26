@@ -2,7 +2,12 @@
 # -*- coding: utf-8 -*-
 """
 NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.8
-FIX: Native @all mention (green highlight) using mentionAll: True
+UPDATES:
+  ✅ REAL @ALL MENTION (mention_all=True PROTOCOL)
+  ✅ AUTO CLEAN SPACES & SYMBOLS IN NUMBERS (_ / - , space)
+  ✅ REAL WHATSAPP USER NAME IN STATUS
+  ✅ DECORATIVE LINE ABOVE TITLE
+  ✅ BLOCKED NUMBER FORCE-SEND
 """
 
 import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, uuid, inspect, re, json
@@ -1101,6 +1106,7 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
     await force_assert_sessions(client, jid)
     await asyncio.sleep(0.25)
 
+    self_jid = get_self_jid(client)
     participant_jids = group_participants or []
     if mention_all and not participant_jids:
         participant_jids = await fetch_group_participants(client, jid)
@@ -1122,9 +1128,8 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
         elif mime:
             payload["mimetype"] = mime
 
-        # FIX: Native @all mention for WhatsApp (green highlight)
         if mention_all:
-            payload["mentionAll"] = True  # Baileys/PyLeys native flag
+            payload["mention_all"] = True
         if mentions:
             payload["mentions"] = mentions
 
@@ -1134,11 +1139,8 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
 
     # ---------- TEXT ----------
     payload = {"text": full_text}
-
-    # FIX: Native @all mention for WhatsApp (green highlight)
-    # Using "mentionAll" (camelCase) instead of "mention_all" to match Baileys protocol
     if mention_all:
-        payload["mentionAll"] = True  # Baileys/PyLeys native flag
+        payload["mention_all"] = True
     if mentions:
         payload["mentions"] = mentions
 
@@ -1174,7 +1176,6 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
         mention_prefix = " ".join(prefixes)
     elif mention_type == "all":
         mention_all = True
-        # FIX: Ensure "@all" is in the text for native mention visibility
         mention_prefix = "@all "
         if not participant_jids:
             participant_jids = await fetch_group_participants(client, jid)
@@ -1462,3 +1463,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+    
