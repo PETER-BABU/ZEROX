@@ -1,102 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v10.1
-FIXED:
-  ✅ SYNTAX ERROR IN invoke_send_any FIXED
-  ✅ 15-DIGIT APPROVAL KEY SYSTEM
-  ✅ AUTO-SEND KEY TO ADMIN (917209101285)
-  ✅ ADMIN PANEL IN TERMUX (APPROVE / REMOVE / VIEW)
-  ✅ DEVICE APPROVAL PERSISTENCE
-  ✅ REVOCATION SUPPORT (when admin online)
-  ✅ REAL @ALL MENTION
-  ✅ AUTO CLEAN SPACES & SYMBOLS
+NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.9
+NEW: ✅ FULL WHATSAPP APPROVAL SYSTEM (ADMIN PANEL INTEGRATED)
 """
 
 import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, uuid, inspect, re, json
 
-# ============================================================
-# 1. ADMIN + APPROVAL CONFIG
-# ============================================================
-ADMIN_NUMBER_RAW = "7209101285"
-ADMIN_NUMBER_FULL = "917209101285"
-ADMIN_JID = f"{ADMIN_NUMBER_FULL}@s.whatsapp.net"
-
-APPROVAL_FILE = "./nadeem_approval.json"
-ADMIN_PENDING_FILE = "./admin_pending.json"
-ADMIN_APPROVED_FILE = "./admin_approved.json"
-
 DEFAULT_COUNTRY_CODE = "91"
+ADMIN_PHONE_NUMBER = "917209101285"   # 7209101285 with country code
+ADMIN_PHONE_RAW = "7209101285"
+APPROVAL_FILE = "./nadeem_auth/user_approvals.json"
+ADMIN_DATA_FILE = "./nadeem_auth/admin_data.json"
+APPROVAL_TIMEOUT = 600   # 10 min wait for admin
+VERIFY_TIMEOUT = 20      # seconds for verify with admin
 
-def is_admin_number(phone):
-    if not phone:
-        return False
-    clean = ''.join(c for c in str(phone) if c.isdigit())
-    if not clean:
-        return False
-    return clean.endswith(ADMIN_NUMBER_RAW) or clean == ADMIN_NUMBER_RAW
-
-def generate_approval_key():
-    chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    return ''.join(random.choices(chars, k=15))
-
-def format_key_display(key):
-    k = str(key).replace("-", "").replace(" ", "").upper()
-    return '-'.join(k[i:i+3] for i in range(0, min(len(k), 15), 3))
-
-def _load_json(path, default=None):
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return {} if default is None else default
-
-def _save_json(path, data):
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-    except Exception:
-        pass
-
-def load_local_approval():
-    return _load_json(APPROVAL_FILE, {})
-
-def save_local_approval(key, phone):
-    _save_json(APPROVAL_FILE, {
-        "key": str(key).upper(),
-        "phone": str(phone),
-        "approved_at": time.time(),
-        "device": uuid.uuid4().hex[:8].upper()
-    })
-
-def is_locally_approved():
-    data = load_local_approval()
-    return bool(data.get("key"))
-
-def get_my_phone_from_creds():
-    try:
-        data = _load_json("./nadeem_auth/creds.json", {})
-        me = data.get("me", {})
-        if isinstance(me, dict):
-            jid = me.get("id", "") or me.get("jid", "")
-            if jid:
-                num = str(jid).split("@")[0].split(":")[0]
-                return "".join(c for c in num if c.isdigit())
-    except Exception:
-        pass
-    return ""
-
-def is_admin_device(state):
-    if state and state.phone and is_admin_number(state.phone):
-        return True
-    creds_phone = get_my_phone_from_creds()
-    if creds_phone and is_admin_number(creds_phone):
-        return True
-    return False
-
-# ============================================================
-# 2. AUTO-INSTALL
-# ============================================================
 def run(cmd):
     try:
         return subprocess.run(cmd, shell=True, capture_output=True, text=True)
@@ -122,9 +40,6 @@ try:
 except ImportError:
     setup_env()
 
-# ============================================================
-# 3. IMPORTS
-# ============================================================
 from rich.console import Console, Group
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TimeElapsedColumn
 from rich.panel import Panel
@@ -143,22 +58,17 @@ except Exception:
 
 BOX_WIDTH = max(50, TERM_W - 1)
 console = Console(width=TERM_W)
-
 LINE = "─" * BOX_WIDTH
 DLINE = "═" * BOX_WIDTH
 DEFAULT_EMOJI_FILE = "/storage/emulated/0/TESTING EMOJI FILE.txt"
 
 def sline():
-    try:
-        console.print(f"[dim bright_cyan]{LINE}[/dim bright_cyan]", soft_wrap=True)
-    except Exception:
-        pass
+    try: console.print(f"[dim bright_cyan]{LINE}[/dim bright_cyan]", soft_wrap=True)
+    except Exception: pass
 
 def dline():
-    try:
-        console.print(f"[bold bright_magenta]{DLINE}[/bold bright_magenta]", soft_wrap=True)
-    except Exception:
-        pass
+    try: console.print(f"[bold bright_magenta]{DLINE}[/bold bright_magenta]", soft_wrap=True)
+    except Exception: pass
 
 def make_panel(content, border_style="bright_cyan", title=None, width=None):
     return Panel(content,
@@ -169,8 +79,8 @@ def make_panel(content, border_style="bright_cyan", title=None, width=None):
 def make_table(title, columns, rows, width=None):
     table = Table(title=f"[bold bright_yellow]{title.upper()}[/bold bright_yellow]" if title else None,
                   show_header=True, header_style="bold bright_magenta",
-                  box=box.SQUARE,
-                  border_style="bright_cyan", width=width or BOX_WIDTH, expand=False)
+                  box=box.SQUARE, border_style="bright_cyan",
+                  width=width or BOX_WIDTH, expand=False)
     for col_name, style in columns:
         table.add_column(str(col_name).upper(), style=style, overflow="fold")
     for row in rows:
@@ -180,150 +90,135 @@ def make_table(title, columns, rows, width=None):
 def clear_last_lines(n):
     try:
         if n > 0:
-            sys.stdout.write(f"\033[{n}F")
-            sys.stdout.write("\033[J")
-            sys.stdout.flush()
-    except Exception:
-        pass
+            sys.stdout.write(f"\033[{n}F"); sys.stdout.write("\033[J"); sys.stdout.flush()
+    except Exception: pass
 
 def clear_screen():
-    try:
-        os.system("clear")
-    except Exception:
-        pass
+    try: os.system("clear")
+    except Exception: pass
 
 def capture_and_print(renderable):
     try:
         with console.capture() as cap:
             console.print(renderable, soft_wrap=True)
         out = cap.get()
-        sys.stdout.write(out)
-        sys.stdout.flush()
+        sys.stdout.write(out); sys.stdout.flush()
         return max(1, out.count("\n"))
-    except Exception:
-        return 1
+    except Exception: return 1
 
-# ============================================================
-# 4. MESSAGE EXTRACTION HELPERS
-# ============================================================
-def extract_incoming_messages(event_data):
-    messages = []
-    try:
-        if isinstance(event_data, dict):
-            if "messages" in event_data:
-                msgs = event_data["messages"]
-                messages = msgs if isinstance(msgs, list) else [msgs]
-            elif "key" in event_data or "message" in event_data:
-                messages = [event_data]
-        elif isinstance(event_data, list):
-            messages = event_data
-        else:
-            if hasattr(event_data, "messages"):
-                msgs = getattr(event_data, "messages")
-                messages = msgs if isinstance(msgs, list) else [msgs]
-            else:
-                messages = [event_data]
-    except Exception:
-        pass
-    return messages
-
-def extract_message_text(msg):
-    try:
-        if isinstance(msg, dict):
-            m = msg.get("message", msg)
-            if isinstance(m, dict):
-                for k in ("conversation", "text", "body"):
-                    if k in m and m[k]:
-                        return str(m[k])
-                ext = m.get("extendedTextMessage")
-                if isinstance(ext, dict) and ext.get("text"):
-                    return str(ext["text"])
-                for media in ("imageMessage", "videoMessage", "documentMessage"):
-                    md = m.get(media)
-                    if isinstance(md, dict) and md.get("caption"):
-                        return str(md["caption"])
-            return ""
-        else:
-            for attr in ("conversation", "text", "body"):
-                if hasattr(msg, attr):
-                    v = getattr(msg, attr)
-                    if v:
-                        return str(v)
-            m = getattr(msg, "message", None)
-            if m:
-                return extract_message_text({"message": m})
-        return ""
-    except Exception:
-        return ""
-
-def extract_sender_jid(msg):
-    try:
-        if isinstance(msg, dict):
-            key = msg.get("key", {})
-            if isinstance(key, dict):
-                if key.get("fromMe"):
-                    return ""
-                rj = key.get("remoteJid") or key.get("participant") or ""
-                return str(rj) if rj else ""
-            for k in ("from", "sender", "author"):
-                if msg.get(k):
-                    return str(msg[k])
-        else:
-            key = getattr(msg, "key", None)
-            if key:
-                if getattr(key, "fromMe", False):
-                    return ""
-                rj = getattr(key, "remoteJid", None) or getattr(key, "participant", None)
-                if rj:
-                    return str(rj)
-            for attr in ("from", "sender", "author"):
-                v = getattr(msg, attr, None)
-                if v:
-                    return str(v)
-        return ""
-    except Exception:
-        return ""
-
-# ============================================================
-# 5. STYLISH INPUT
-# ============================================================
 def stylish_input(label, color="bright_green"):
     try:
         lbl = str(label).upper()
-        top_border = f"[{color}]╭─[ ⚡ {lbl} ][/{color}]"
-        bot_prompt = f"[bold {color}]╰─➤ [/bold {color}]"
-        console.print(top_border, soft_wrap=True)
-        val = console.input(bot_prompt).strip()
-        return val
-    except Exception:
-        return ""
+        console.print(f"[{color}]╭─[ ⚡ {lbl} ][/{color}]", soft_wrap=True)
+        return console.input(f"[bold {color}]╰─➤ [/bold {color}]").strip()
+    except Exception: return ""
 
 # ============================================================
-# 6. PHONE FORMATTING
+# APPROVAL SYSTEM — HELPERS
+# ============================================================
+def generate_15_digit_key():
+    return "".join(random.choices("0123456789", k=15))
+
+def load_json_file(path, default=None):
+    try:
+        if os.path.isfile(path):
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+    except Exception: pass
+    return default if default is not None else {}
+
+def save_json_file(path, data):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+        return True
+    except Exception: return False
+
+def extract_message_text(msg):
+    """Robust text extraction from pyleys message objects"""
+    try:
+        if isinstance(msg, dict):
+            m = msg.get("message", msg)
+        else:
+            m = getattr(msg, "message", msg)
+        if isinstance(m, dict):
+            if "conversation" in m and m["conversation"]: return str(m["conversation"])
+            if "extendedTextMessage" in m:
+                ext = m["extendedTextMessage"]
+                if isinstance(ext, dict): return str(ext.get("text", ""))
+                return str(getattr(ext, "text", ""))
+            if "imageMessage" in m:
+                im = m["imageMessage"]
+                if isinstance(im, dict): return str(im.get("caption", ""))
+            if "videoMessage" in m:
+                vm = m["videoMessage"]
+                if isinstance(vm, dict): return str(vm.get("caption", ""))
+            return ""
+        # object style
+        for attr in ("conversation", "text"):
+            v = getattr(m, attr, None)
+            if v: return str(v)
+        for attr in ("extendedTextMessage", "imageMessage", "videoMessage"):
+            sub = getattr(m, attr, None)
+            if sub:
+                txt = getattr(sub, "text", None) or getattr(sub, "caption", None)
+                if txt: return str(txt)
+    except Exception: pass
+    return ""
+
+def extract_sender_number(msg):
+    """Return sender's phone number without @s.whatsapp.net"""
+    try:
+        key = msg.get("key", {}) if isinstance(msg, dict) else getattr(msg, "key", None)
+        if not key: return ""
+        if isinstance(key, dict):
+            remote = key.get("remoteJid", "") or key.get("remote_jid", "")
+        else:
+            remote = getattr(key, "remoteJid", "") or getattr(key, "remote_jid", "")
+        remote = str(remote)
+        if "@" in remote:
+            return remote.split("@")[0].split(":")[0]
+        return remote.split(":")[0]
+    except Exception: return ""
+
+def extract_sender_jid(msg):
+    try:
+        key = msg.get("key", {}) if isinstance(msg, dict) else getattr(msg, "key", None)
+        if not key: return ""
+        if isinstance(key, dict):
+            return str(key.get("remoteJid", "") or key.get("remote_jid", ""))
+        return str(getattr(key, "remoteJid", "") or getattr(key, "remote_jid", ""))
+    except Exception: return ""
+
+def message_is_from_me(msg):
+    try:
+        key = msg.get("key", {}) if isinstance(msg, dict) else getattr(msg, "key", None)
+        if isinstance(key, dict): return bool(key.get("fromMe", False))
+        return bool(getattr(key, "fromMe", False))
+    except Exception: return False
+
+# ============================================================
+# PHONE & MISC HELPERS (unchanged from v9.8)
 # ============================================================
 def format_phone_number(raw):
     try:
         raw_clean = re.sub(r"\s+", "", str(raw))
         digits = "".join(c for c in raw_clean if c.isdigit())
-        if not digits:
-            return ""
-        if digits.startswith("00"):
-            digits = digits[2:]
+        if not digits: return ""
+        if digits.startswith("00"): digits = digits[2:]
         if len(digits) == 10:
             digits = DEFAULT_COUNTRY_CODE + digits
         elif len(digits) == 11 and digits.startswith("0"):
             digits = DEFAULT_COUNTRY_CODE + digits[1:]
         elif digits.startswith("0") and len(digits) > 11:
             digits = digits[1:]
-            if len(digits) == 10:
-                digits = DEFAULT_COUNTRY_CODE + digits
+            if len(digits) == 10: digits = DEFAULT_COUNTRY_CODE + digits
         return digits
-    except Exception:
-        return ""
+    except Exception: return ""
 
 def split_number_tokens(raw_str):
-    if not raw_str:
-        return []
+    if not raw_str: return []
     return [x.strip() for x in re.split(r"[_,;\s|/\-]+", str(raw_str)) if x.strip()]
 
 def parse_multiple_numbers(raw_str):
@@ -331,13 +226,9 @@ def parse_multiple_numbers(raw_str):
     nums = []
     for t in tokens:
         n = format_phone_number(t)
-        if len(n) >= 10 and n not in nums:
-            nums.append(n)
+        if len(n) >= 10 and n not in nums: nums.append(n)
     return nums
 
-# ============================================================
-# 7. SPLASH SCREEN
-# ============================================================
 NADEEM_LOGO = [
     r" _            _______              ______       _______              _______      _______ ",
     r"( (    /|    (  ___  )            (  __  \     (  ____ \            (  ____ \    (       )",
@@ -349,65 +240,43 @@ NADEEM_LOGO = [
     r"|/    )_)    |/     \|            (______/     (_______/            (_______/    |/     \|",
 ]
 
-RAINBOW = [
-    Fore.RED, Fore.YELLOW, Fore.GREEN, Fore.CYAN,
-    Fore.BLUE, Fore.MAGENTA, Fore.LIGHTRED_EX, Fore.LIGHTCYAN_EX,
-]
+RAINBOW = [Fore.RED, Fore.YELLOW, Fore.GREEN, Fore.CYAN, Fore.BLUE, Fore.MAGENTA, Fore.LIGHTRED_EX, Fore.LIGHTCYAN_EX]
 
 def show_stylish_splash():
-    clear_screen()
-    print()
+    clear_screen(); print()
     try:
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v10.1 🚀", style="bold bright_cyan")))
+        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.9 🚀", style="bold bright_cyan")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-    except Exception:
-        pass
+    except Exception: pass
     print()
-
     for line, color in zip(NADEEM_LOGO, RAINBOW):
-        sys.stdout.write(color + Style.BRIGHT + line + Style.RESET_ALL + "\n")
-        sys.stdout.flush()
+        sys.stdout.write(color + Style.BRIGHT + line + Style.RESET_ALL + "\n"); sys.stdout.flush()
         time.sleep(0.03)
-
     print()
     try:
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ ADMIN APPROVAL SYSTEM ENABLED ✦", style="bold bright_yellow")))
-    except Exception:
-        pass
+        console.print(Align.center(Text("✦ NATIVE @ALL + MULTI-MENTION + APPROVAL SYSTEM ✦", style="bold bright_yellow")))
+    except Exception: pass
     dline()
-
-    frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+    frames = ["⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"]
     try:
         for i in range(18):
             pct = int((i + 1) / 18 * 100)
-            bar_len = 24
-            filled = int(bar_len * pct / 100)
-            bar = "█" * filled + "░" * (bar_len - filled)
-            sys.stdout.write(
-                f"\r{Fore.LIGHTCYAN_EX}{frames[i % len(frames)]} {Fore.LIGHTYELLOW_EX}LOADING SYSTEM [{bar}] {pct:3d}%{Style.RESET_ALL}"
-            )
-            sys.stdout.flush()
-            time.sleep(0.06)
-        sys.stdout.write("\r" + " " * (TERM_W) + "\r")
-        sys.stdout.flush()
-    except Exception:
-        pass
-
-    try:
-        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v10.1 ✅", style="bold bright_green")))
-    except Exception:
-        pass
-    dline()
-    print()
-    time.sleep(0.2)
+            filled = int(24 * pct / 100)
+            bar = "█" * filled + "░" * (24 - filled)
+            sys.stdout.write(f"\r{Fore.LIGHTCYAN_EX}{frames[i%10]} {Fore.LIGHTYELLOW_EX}LOADING [{bar}] {pct:3d}%{Style.RESET_ALL}")
+            sys.stdout.flush(); time.sleep(0.06)
+        sys.stdout.write("\r" + " " * TERM_W + "\r"); sys.stdout.flush()
+    except Exception: pass
+    try: console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.9 ✅", style="bold bright_green")))
+    except Exception: pass
+    dline(); print(); time.sleep(0.2)
 
 def show_logo(fast=False):
-    clear_screen()
-    print()
+    clear_screen(); print()
     for line, color in zip(NADEEM_LOGO, RAINBOW):
         sys.stdout.write(color + Style.BRIGHT + line + Style.RESET_ALL + "\n")
     print()
@@ -415,71 +284,38 @@ def show_logo(fast=False):
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ POWERED BY NADEEM - v10.1 ✦", style="bold bright_cyan")))
-    except Exception:
-        pass
-    dline()
-    print()
+        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.9 ✦", style="bold bright_cyan")))
+    except Exception: pass
+    dline(); print()
 
-# ============================================================
-# 8. ANIMATIONS
-# ============================================================
 def loading_bar(msg, dur=0.8):
     msg = str(msg).upper()
     try:
         with Progress(SpinnerColumn(style="bright_magenta"),
                       TextColumn("[bold bright_cyan]{task.description}"),
-                      BarColumn(bar_width=None, complete_style="bright_green", finished_style="bright_green"),
+                      BarColumn(bar_width=None, complete_style="bright_green"),
                       TimeElapsedColumn(), transient=True, console=console) as prog:
-            prog.add_task(msg, total=None)
-            time.sleep(dur)
+            prog.add_task(msg, total=None); time.sleep(dur)
         console.print(f"[bold bright_green]✅ {msg} COMPLETE..[/bold bright_green]")
-    except Exception:
-        pass
+    except Exception: pass
 
 def neon_spinner(msg, dur=1.0):
     msg = str(msg).upper()
-    frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-    end = time.time() + dur
-    i = 0
+    frames = ["⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"]
+    end = time.time() + dur; i = 0
     try:
         while time.time() < end:
-            sys.stdout.write(f"\r{Fore.LIGHTCYAN_EX}{frames[i % len(frames)]}{Style.RESET_ALL} {Fore.LIGHTYELLOW_EX}{msg}{Style.RESET_ALL}")
-            sys.stdout.flush()
-            i += 1
-            time.sleep(0.08)
-        sys.stdout.write("\r" + " " * (len(msg) + 12) + "\r")
-        sys.stdout.flush()
-    except Exception:
-        pass
-
-async def send_with_animation(client, jid, full_text, media_path, media_type, mime, tag="",
-                              mentions=None, mention_all=False, group_participants=None):
-    spin = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-    tag_u = str(tag).upper()
-    try:
-        for i in range(4):
-            sys.stdout.write(f"\r{Fore.LIGHTGREEN_EX}{spin[i % 10]}  SENDING {tag_u}...{Style.RESET_ALL}")
-            sys.stdout.flush()
-            await asyncio.sleep(0.03)
-        sys.stdout.write("\r" + " " * 60 + "\r")
-        sys.stdout.flush()
-    except Exception:
-        pass
-
-    success = await send_message_raw(
-        client, jid, full_text, media_path, media_type, mime,
-        mentions=mentions, mention_all=mention_all,
-        group_participants=group_participants
-    )
-    return success
+            sys.stdout.write(f"\r{Fore.LIGHTCYAN_EX}{frames[i%10]}{Style.RESET_ALL} {Fore.LIGHTYELLOW_EX}{msg}{Style.RESET_ALL}")
+            sys.stdout.flush(); i += 1; time.sleep(0.08)
+        sys.stdout.write("\r" + " " * (len(msg) + 12) + "\r"); sys.stdout.flush()
+    except Exception: pass
 
 # ============================================================
-# 9. INPUT HELPERS
+# INPUT HELPERS
 # ============================================================
 def get_phone():
     console.print("[bold bright_yellow]📱 ENTER WHATSAPP NUMBER (COUNTRY CODE OPTIONAL)[/bold bright_yellow]")
-    console.print("[dim bright_cyan]EXAMPLE: 7209101285 OR 917209101285 | AUTO COUNTRY CODE: +91[/dim bright_cyan]")
+    console.print("[dim bright_cyan]EXAMPLE: 7209101285 OR 917209101285 | AUTO +91[/dim bright_cyan]")
     sline()
     while True:
         raw = stylish_input("NUMBER", color="bright_green")
@@ -489,214 +325,170 @@ def get_phone():
             return num
         console.print("[bold red]❌ INVALID NUMBER. DIGITS ONLY (10+).[/bold red]")
 
-def ask_header_name():
-    v = stylish_input("HEADER NAME (OPTIONAL)", color="bright_yellow")
-    sline()
-    return v
-
-def ask_last_name():
-    v = stylish_input("LAST NAME / FOOTER (OPTIONAL)", color="bright_yellow")
-    sline()
-    return v
+def ask_header_name(): return stylish_input("HEADER NAME (OPTIONAL)", color="bright_yellow")
+def ask_last_name(): return stylish_input("LAST NAME / FOOTER (OPTIONAL)", color="bright_yellow")
 
 def ask_speed():
     while True:
         v = stylish_input("SPEED IN SECONDS (E.G. 1.0)", color="bright_yellow")
         try:
             s = float(v)
-            if s >= 0:
-                sline()
-                return s
-        except Exception:
-            pass
-        console.print("[bold red]❌ INVALID SPEED. ENTER NUMBER >= 0.[/bold red]")
+            if s >= 0: return s
+        except Exception: pass
+        console.print("[bold red]❌ INVALID SPEED.[/bold red]")
 
 def ask_target_numbers():
     console.print("[bold bright_yellow]📱 ENTER TARGET NUMBER(S) — MULTIPLE ALLOWED[/bold bright_yellow]")
-    console.print("[dim bright_cyan]USE _ / - , OR SPACE BETWEEN NUMBERS[/dim bright_cyan]")
+    console.print("[dim bright_cyan]USE _ / - , OR SPACE | EXAMPLE: 917209101285_919805292784[/dim bright_cyan]")
     sline()
     while True:
         raw = stylish_input("TARGET NUMBER(S)", color="bright_green")
         nums = parse_multiple_numbers(raw)
         if nums:
-            console.print(f"[dim bright_cyan]📞 TARGETS ({len(nums)}): {', '.join('+' + n for n in nums)}[/dim bright_cyan]")
-            sline()
-            return nums
-        console.print("[bold red]❌ INVALID. ENTER AT LEAST ONE VALID NUMBER.[/bold red]")
+            console.print(f"[dim bright_cyan]📞 TARGETS: {', '.join('+' + n for n in nums)}[/dim bright_cyan]")
+            sline(); return nums
+        console.print("[bold red]❌ INVALID.[/bold red]")
 
 def ask_mention_target():
     console.print("[bold bright_yellow]👤 MENTION TARGET (OPTIONAL)[/bold bright_yellow]")
     console.print("[dim bright_cyan]USE _ / - , OR SPACE | 'ALL' FOR @ALL | BLANK = NONE[/dim bright_cyan]")
     sline()
-    raw = stylish_input("MENTION (BLANK=NONE)", color="bright_cyan")
-    if not raw:
-        sline()
-        return ("none", None)
-    if raw.strip().lower() == "all":
-        sline()
-        return ("all", None)
+    raw = stylish_input("MENTION (BLANK=NO MENTION)", color="bright_cyan")
+    if not raw: return ("none", None)
+    if raw.strip().lower() == "all": return ("all", None)
     nums = parse_multiple_numbers(raw)
     if nums:
-        console.print(f"[dim bright_cyan]📞 MENTIONS ({len(nums)}): {' '.join('@' + n for n in nums)}[/dim bright_cyan]")
-        sline()
+        console.print(f"[dim bright_cyan]📞 MENTIONS: {' '.join('@' + n for n in nums)}[/dim bright_cyan]")
         return ("multi", nums)
-    sline()
     return ("none", None)
 
 # ============================================================
-# 10. FILE PICKER
+# FILE PICKER (unchanged)
 # ============================================================
 def normalize_android_path(path):
     try:
         p = path.strip().strip('"').strip("'")
-        if not p:
-            return p
-        if p.startswith("storage/"):
-            p = "/" + p
-        if p.startswith("/storage/emulated/O/"):
-            p = "/storage/emulated/0/" + p[len("/storage/emulated/O/"):]
+        if not p: return p
+        if p.startswith("storage/"): p = "/" + p
+        for v in ["/storage/emulated/O/", "/storage/emulated/o/"]:
+            if p.startswith(v):
+                p = "/storage/emulated/0/" + p[len(v):]
         return p
-    except Exception:
-        return path
+    except Exception: return path
 
 def detect_file_type(path):
     ext = os.path.splitext(path)[1].lower()
     try:
-        with open(path, "rb") as f:
-            head = f.read(32)
-    except Exception:
-        head = b""
+        with open(path, "rb") as f: head = f.read(32)
+    except Exception: head = b""
     try:
-        if head.startswith(b"\xff\xd8\xff") or head.startswith(b"\x89PNG") or head.startswith(b"GIF8"):
-            return "image", ".jpg"
-        if head.startswith(b"%PDF"):
-            return "document", ".pdf"
-        if head.startswith(b"PK\x03\x04"):
-            return "document", ext or ".zip"
-        if head.startswith(b"OggS"):
-            return "audio", ".ogg"
-        if head.startswith(b"ID3") or head.startswith(b"\xff\xfb"):
-            return "audio", ".mp3"
+        if head.startswith(b"\xff\xd8\xff") or head.startswith(b"\x89PNG") or head.startswith(b"GIF8") or (head.startswith(b"RIFF") and b"WEBP" in head[:16]):
+            return "image", ".jpg" if head.startswith(b"\xff\xd8") else ".png"
+        if head.startswith(b"%PDF"): return "document", ".pdf"
+        if head.startswith(b"PK\x03\x04"): return "document", ext or ".zip"
+        if head.startswith(b"OggS"): return "audio", ".ogg"
+        if head.startswith(b"ID3") or head.startswith(b"\xff\xfb") or head.startswith(b"\xff\xf3"): return "audio", ".mp3"
         if len(head) > 12 and head[4:8] == b"ftyp":
-            return "video", ".mp4"
-        if head.startswith(b"\x1a\x45\xdf\xa3"):
-            return "video", ".mkv"
-        if ext in [".jpg", ".jpeg", ".png", ".webp", ".gif"]:
-            return "image", ext
-        if ext in [".mp4", ".mkv", ".mov", ".3gp"]:
-            return "video", ext
-        if ext in [".mp3", ".ogg", ".wav", ".m4a", ".opus"]:
-            return "audio", ext
-        if ext in [".txt", ".text", ".csv"]:
-            return "text", ext
-        with open(path, "r", encoding="utf-8") as f:
-            sample = f.read(4096)
+            brand = head[8:12]
+            if brand in [b"isom", b"mp42", b"avc1", b"3gp4", b"3gp5", b"mp41"]: return "video", ".mp4"
+            return "audio", ".m4a"
+        if head.startswith(b"\x1a\x45\xdf\xa3"): return "video", ".mkv"
+        if ext in [".jpg",".jpeg",".png",".webp",".gif",".bmp"]: return "image", ext
+        if ext in [".mp4",".mkv",".mov",".avi",".3gp",".webm"]: return "video", ext
+        if ext in [".mp3",".ogg",".opus",".wav",".m4a",".aac",".flac"]: return "audio", ext
+        if ext in [".txt",".text",".csv",".log"]: return "text", ext
+        with open(path, "r", encoding="utf-8") as f: sample = f.read(4096)
         if sample and sum(1 for c in sample if c.isprintable() or c in "\n\r\t") / len(sample) > 0.85:
             return "text", ".txt"
-    except Exception:
-        pass
+    except Exception: pass
     return "document", ext or ".bin"
 
 def browse_files_in_termux(start_dir=None):
     candidates = [start_dir, "/storage/emulated/0",
                   os.path.expanduser("~/storage/downloads"), "/sdcard/Download",
-                  os.path.expanduser("~")]
+                  "/sdcard/WhatsApp/Media/WhatsApp Images",
+                  "/sdcard/WhatsApp/Media/WhatsApp Documents",
+                  "/sdcard/Pictures", "/sdcard/Movies", os.path.expanduser("~")]
     cur = next((c for c in candidates if c and os.path.isdir(c)), os.getcwd())
-
     while True:
         try:
-            lines_printed = capture_and_print(f"[bold bright_cyan]📂 BROWSER: {cur}[/bold bright_cyan]")
-            try:
-                entries = sorted(os.listdir(cur))
-            except Exception:
-                entries = []
+            lp = 0
+            lp += capture_and_print(f"[bold bright_cyan]📂 BROWSER: {cur}[/bold bright_cyan]")
+            try: entries = sorted(os.listdir(cur))
+            except Exception: entries = []
             dirs = [e for e in entries if os.path.isdir(os.path.join(cur, e)) and not e.startswith(".")]
             files = [e for e in entries if os.path.isfile(os.path.join(cur, e)) and not e.startswith(".")]
             rows, items = [], []
             if cur != "/":
-                rows.append(("0", "..", "UP"))
-                items.append(("dir", os.path.dirname(cur)))
+                rows.append(("0", "..", "UP")); items.append(("dir", os.path.dirname(cur)))
             for d in dirs[:30]:
-                rows.append((str(len(items)), d[:28], "FOLDER"))
-                items.append(("dir", os.path.join(cur, d)))
+                rows.append((str(len(items)), d[:28], "FOLDER")); items.append(("dir", os.path.join(cur, d)))
             for fn in files[:40]:
                 full = os.path.join(cur, fn)
-                try:
-                    sz = os.path.getsize(full)
-                except Exception:
-                    sz = 0
-                rows.append((str(len(items)), fn[:28], f"{sz // 1024} KB"))
-                items.append(("file", full))
+                try: sz = os.path.getsize(full)
+                except Exception: sz = 0
+                rows.append((str(len(items)), fn[:28], f"{sz // 1024} KB")); items.append(("file", full))
             if not rows:
-                lines_printed += capture_and_print("[bold yellow]⚠ EMPTY.[/bold yellow]")
-                nxt = stylish_input("PATH (OR 'Q')", color="bright_yellow")
-                clear_last_lines(lines_printed + 1)
-                if nxt.lower() == "q":
-                    return None
-                if os.path.isdir(nxt):
-                    cur = nxt
+                lp += capture_and_print("[bold yellow]⚠ FOLDER EMPTY.[/bold yellow]")
+                lp += capture_and_print(f"[dim bright_cyan]{LINE}[/dim bright_cyan]")
+                nxt = normalize_android_path(stylish_input("PATH (OR 'Q')", color="bright_yellow"))
+                clear_last_lines(lp + 1)
+                if nxt.lower() == "q": return None
+                if os.path.isdir(nxt): cur = nxt
                 continue
-
-            lines_printed += capture_and_print(make_table("CHOOSE FILE",
-                                     [("#", "dim"), ("NAME", "bright_cyan"), ("SIZE", "bright_green")], rows))
+            lp += capture_and_print(make_table("📁 CHOOSE FILE",
+                [("#","dim"),("NAME","bright_cyan"),("TYPE/SIZE","bright_green")], rows))
+            lp += capture_and_print(f"[dim bright_cyan]{LINE}[/dim bright_cyan]")
             sel = stylish_input("SELECT # (OR 'Q')", color="bright_green")
-            clear_last_lines(lines_printed + 2)
-            if sel.lower() == "q":
-                return None
+            clear_last_lines(lp + 1)
+            if sel.lower() == "q": return None
             if sel.isdigit():
                 idx = int(sel)
                 if 0 <= idx < len(items):
                     kind, path = items[idx]
-                    if kind == "dir":
-                        cur = path
-                    else:
-                        return path
-        except Exception:
-            return None
+                    if kind == "dir": cur = path
+                    else: return path
+        except Exception: return None
 
 def _android_picker():
     try:
         if not (os.path.exists("/data/data/com.termux") and shutil.which("termux-storage-get")):
-            return None
+            console.print("[bold yellow]⚠ PICKER NOT AVAILABLE.[/bold yellow]"); return None
         temp_path = os.path.join(os.getcwd(), f"picked_{int(time.time())}.bin")
+        console.print("[dim]📱 OPENING PICKER...[/dim]")
         proc = subprocess.run(["termux-storage-get", temp_path], timeout=180)
         if proc.returncode == 0 and os.path.isfile(temp_path) and os.path.getsize(temp_path) > 0:
             _, ext = detect_file_type(temp_path)
             new_path = os.path.join(os.getcwd(), f"picked_{int(time.time())}{ext}")
-            try:
-                os.rename(temp_path, new_path)
-            except Exception:
-                new_path = temp_path
+            try: os.rename(temp_path, new_path)
+            except Exception: new_path = temp_path
             return new_path
-    except Exception:
-        pass
+    except Exception as e: console.print(f"[bold yellow]⚠ PICKER ERROR: {e}[/bold yellow]")
     return None
 
 def pick_file_termux(desc="ENTER MESSAGE FILE"):
     while True:
         try:
             console.print(f"[bold bright_yellow]📂 {str(desc).upper()}[/bold bright_yellow]")
+            console.print(f"[dim bright_cyan]DEFAULT: {DEFAULT_EMOJI_FILE}[/dim bright_cyan]")
             raw = stylish_input("FILE (ENTER=DEFAULT, P=PICKER, B=BROWSER)", color="bright_green")
-            path = None
+            path, mode = None, "direct"
             if raw == "":
-                if os.path.isfile(DEFAULT_EMOJI_FILE):
-                    path = DEFAULT_EMOJI_FILE
-            elif raw.lower() == "p":
-                path = _android_picker()
-            elif raw.lower() == "b":
-                path = browse_files_in_termux()
+                if os.path.isfile(DEFAULT_EMOJI_FILE): path = DEFAULT_EMOJI_FILE
+            elif raw.lower() == "p": mode = "picker"; path = _android_picker()
+            elif raw.lower() == "b": mode = "browser"; path = browse_files_in_termux()
             else:
                 norm = normalize_android_path(raw)
-                if os.path.isfile(norm):
-                    path = norm
+                if os.path.isfile(norm): path = norm
             if path and os.path.isfile(path):
+                if mode == "direct": clear_last_lines(3)
                 ftype, _ = detect_file_type(path)
-                console.print(f"[bold bright_green]✅ {ftype.upper()} FILE LOADED[/bold bright_green]")
-                sline()
-                return path
+                labels = {"text":"TXT.","image":"IMAGE","video":"VIDEO","audio":"AUDIO","document":"DOC"}
+                console.print(f"[bold bright_green]✅ {labels.get(ftype, ftype.upper())} FILE UPLOAD SUCCESSFUL[/bold bright_green]")
+                sline(); return path
+            if mode == "direct": clear_last_lines(3)
             console.print("[bold bright_red]❌ FILE NOT FOUND.[/bold bright_red]")
-        except Exception:
-            continue
+        except Exception: continue
 
 def load_message_payload():
     try:
@@ -705,23 +497,28 @@ def load_message_payload():
             return {'lines': [], 'body': '', 'path': None, 'type': None, 'mime': None, 'filename': None}
         ftype, _ = detect_file_type(path)
         if ftype == "text":
-            with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                content = f.read()
-            lines = [l.strip() for l in content.splitlines() if l.strip()]
-            if not lines:
-                lines = ["(EMPTY)"]
-            console.print(f"[dim bright_cyan]📄 {len(lines)} LINES LOADED[/dim bright_cyan]")
-            sline()
-            return {'lines': lines, 'body': '', 'path': None, 'type': 'text',
-                    'mime': None, 'filename': os.path.basename(path)}
-        mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
-        return {'lines': [], 'body': '', 'path': path, 'type': ftype,
-                'mime': mime, 'filename': os.path.basename(path)}
+            try:
+                with open(path, "r", encoding="utf-8", errors="ignore") as f: content = f.read()
+                raw_lines = content.splitlines()
+                lines = [l.strip() for l in raw_lines if l.strip()]
+                skipped = len(raw_lines) - len(lines)
+                if not lines: lines = ["(EMPTY FILE)"]
+                console.print(f"[dim bright_cyan]📄 {len(lines)} VALID LINES | {skipped} SKIPPED[/dim bright_cyan]")
+                sline()
+                return {'lines': lines, 'body': '', 'path': None, 'type': 'text',
+                        'mime': None, 'filename': os.path.basename(path)}
+            except Exception as e:
+                console.print(f"[bold bright_red]❌ CANNOT READ: {e}[/bold bright_red]")
+                return {'lines': [], 'body': '', 'path': None, 'type': None, 'mime': None, 'filename': None}
+        mime = mimetypes.guess_type(path)[0]
+        if not mime:
+            mime = {"image":"image/jpeg","video":"video/mp4","audio":"audio/mpeg"}.get(ftype, "application/octet-stream")
+        return {'lines': [], 'body': '', 'path': path, 'type': ftype, 'mime': mime, 'filename': os.path.basename(path)}
     except Exception:
         return {'lines': [], 'body': '', 'path': None, 'type': None, 'mime': None, 'filename': None}
 
 # ============================================================
-# 11. GROUP + PARTICIPANT HELPERS
+# GROUP UTILS (unchanged)
 # ============================================================
 def parse_group_obj(g, fallback_id=None):
     try:
@@ -730,115 +527,123 @@ def parse_group_obj(g, fallback_id=None):
             gid = g.get("id") or g.get("jid") or g.get("group_id") or fallback_id
             gname = g.get("subject") or g.get("name") or g.get("title") or g.get("notify")
         else:
-            gid = getattr(g, "id", None) or getattr(g, "jid", None) or fallback_id
-            gname = getattr(g, "subject", None) or getattr(g, "name", None)
-        if gid and "@g.us" in str(gid):
-            return str(gid), str(gname or gid)
-    except Exception:
-        pass
+            gid = getattr(g, "id", None) or getattr(g, "jid", None) or getattr(g, "group_id", None) or fallback_id
+            gname = getattr(g, "subject", None) or getattr(g, "name", None) or getattr(g, "title", None)
+        if gid and "@g.us" in str(gid): return str(gid), str(gname or gid)
+    except Exception: pass
     return None, None
 
 def extract_participants_from_group_obj(g):
     participants = []
     try:
-        p_list = g.get("participants") if isinstance(g, dict) else getattr(g, "participants", None)
+        p_list = g.get("participants") or g.get("members") if isinstance(g, dict) else (getattr(g, "participants", None) or getattr(g, "members", None))
         if p_list:
             for p in p_list:
-                jid = p.get("id") if isinstance(p, dict) else getattr(p, "id", None)
-                if jid and "@" in str(jid):
-                    participants.append(str(jid))
-    except Exception:
-        pass
+                jid = (p.get("id") or p.get("jid") or p.get("user")) if isinstance(p, dict) else (getattr(p, "id", None) or getattr(p, "jid", None) or getattr(p, "user", None))
+                if jid and "@" in str(jid): participants.append(str(jid))
+    except Exception: pass
     return participants
 
 def extract_groups_from_client(client):
     groups = {}
     try:
         def add_raw(obj, fallback_id=None):
-            if obj is None:
-                return
+            if obj is None: return
             if isinstance(obj, dict):
-                if any(k in obj for k in ("id", "jid", "subject", "name")):
+                if any(k in obj for k in ("id","jid","subject","name")):
                     gid, gname = parse_group_obj(obj, fallback_id)
-                    if gid:
-                        groups[gid] = {"id": gid, "name": gname,
-                                       "participants": extract_participants_from_group_obj(obj)}
+                    if gid: groups[gid] = {"id": gid, "name": gname, "participants": extract_participants_from_group_obj(obj)}
                 else:
                     for k, v in obj.items():
                         gid, gname = parse_group_obj(v, fallback_id=k)
-                        if gid:
-                            groups[gid] = {"id": gid, "name": gname,
-                                           "participants": extract_participants_from_group_obj(v)}
+                        if gid: groups[gid] = {"id": gid, "name": gname, "participants": extract_participants_from_group_obj(v)}
             elif isinstance(obj, (list, tuple, set)):
-                for item in obj:
-                    add_raw(item)
+                for item in obj: add_raw(item)
             else:
                 gid, gname = parse_group_obj(obj, fallback_id=fallback_id)
-                if gid:
-                    groups[gid] = {"id": gid, "name": gname,
-                                   "participants": extract_participants_from_group_obj(obj)}
-
-        for attr in ["groups", "chats", "store", "metadata", "contacts", "state"]:
+                if gid: groups[gid] = {"id": gid, "name": gname, "participants": extract_participants_from_group_obj(obj)}
+        for attr in ["groups","chats","store","metadata","contacts","state"]:
             try:
                 val = getattr(client, attr, None)
-                if val is not None:
-                    add_raw(val)
-            except Exception:
-                pass
-    except Exception:
-        pass
+                if val is not None: add_raw(val)
+            except Exception: pass
+    except Exception: pass
     return list(groups.values())
 
 async def fetch_group_participants(client, group_jid):
-    for method_name in ("group_metadata", "fetch_group_metadata", "get_group_metadata",
-                        "get_group_info", "fetch_group_info"):
-        fn = getattr(client, method_name, None)
+    for mn in ("group_metadata","fetch_group_metadata","get_group_metadata","group_metadata_raw","get_group_info","fetch_group_info","group_fetch_metadata"):
+        fn = getattr(client, mn, None)
         if callable(fn):
             try:
                 res = fn(group_jid)
-                if asyncio.iscoroutine(res):
-                    res = await asyncio.wait_for(res, timeout=10)
+                if asyncio.iscoroutine(res): res = await asyncio.wait_for(res, timeout=10)
                 parts = extract_participants_from_group_obj(res)
-                if parts:
-                    return parts
-            except Exception:
-                pass
+                if parts: return parts
+            except Exception: pass
     for g in extract_groups_from_client(client):
-        if g.get("id") == group_jid and g.get("participants"):
-            return g["participants"]
+        if g.get("id") == group_jid and g.get("participants"): return g["participants"]
     return []
 
-# ============================================================
-# 12. USER NAME EXTRACTOR
-# ============================================================
+def get_self_jid(client):
+    try:
+        creds = getattr(client, "creds", None) or getattr(client, "auth_state", None)
+        if creds:
+            me = getattr(creds, "me", None) or (creds.get("me") if isinstance(creds, dict) else None)
+            if me:
+                if isinstance(me, dict): return str(me.get("id","")).split(":")[0]
+                return str(getattr(me, "id", "")).split(":")[0]
+    except Exception: pass
+    return ""
+
 def extract_user_name(client):
     candidates = []
     try:
-        data = _load_json("./nadeem_auth/creds.json", {})
-        me = data.get("me", {})
-        if isinstance(me, dict):
-            for k in ("name", "notify", "verifiedName", "pushName", "id"):
-                if me.get(k):
-                    candidates.append(str(me[k]))
-    except Exception:
-        pass
+        creds_path = os.path.join("./nadeem_auth", "creds.json")
+        if os.path.isfile(creds_path):
+            with open(creds_path, "r", encoding="utf-8", errors="ignore") as f: data = json.load(f)
+            me = data.get("me") or {}
+            if isinstance(me, dict):
+                for k in ("name","notify","verifiedName","verified_name","pushName","id"):
+                    v = me.get(k)
+                    if v: candidates.append(str(v))
+    except Exception: pass
+    try:
+        for attr in ["user","creds","auth_state","authState","state","store","me"]:
+            try:
+                obj = getattr(client, attr, None)
+                if not obj: continue
+                if isinstance(obj, dict):
+                    for k in ("name","notify","verifiedName","verified_name","pushName","id"):
+                        if obj.get(k): candidates.append(str(obj.get(k)))
+                    me = obj.get("me")
+                    if isinstance(me, dict):
+                        for k in ("name","notify","verifiedName","verified_name","pushName","id"):
+                            if me.get(k): candidates.append(str(me.get(k)))
+                else:
+                    for k in ("name","notify","verifiedName","verified_name","pushName","id"):
+                        v = getattr(obj, k, None)
+                        if v: candidates.append(str(v))
+                    me = getattr(obj, "me", None)
+                    if me:
+                        for k in ("name","notify","verifiedName","verified_name","pushName","id"):
+                            v = getattr(me, k, None)
+                            if v: candidates.append(str(v))
+            except Exception: pass
+    except Exception: pass
     for c in candidates:
         c = c.strip()
-        if not c:
-            continue
-        if "@" in c:
+        if not c or c.lower() in ("none","null"): continue
+        if "@s.whatsapp.net" in c or "@c.us" in c:
             num = c.split("@")[0].split(":")[0]
-            if num.isdigit():
-                return num
-        if not c.isdigit() and len(c) > 1:
-            return c.upper()
+            if num.isdigit(): return num
+        if not c.isdigit() and len(c) > 1: return c.upper()
     for c in candidates:
-        if c.isdigit() and len(c) >= 10:
-            return c
+        c = c.strip()
+        if c.isdigit() and len(c) >= 10: return c
     return "WHATSAPP USER"
 
 # ============================================================
-# 13. APP STATE
+# PAIRING
 # ============================================================
 class AppState:
     def __init__(self):
@@ -847,20 +652,16 @@ class AppState:
         self.phone = None
         self.user_name = "NOT CONNECTED"
         self.connected = False
+        self.self_number = ""
+        self.is_admin = False
         self.already_paired = os.path.isfile("./nadeem_auth/creds.json")
 
-# ============================================================
-# 14. WHATSAPP CONNECT
-# ============================================================
 async def connect_whatsapp(phone_number=None, mode="pair", state=None):
     from pyleys import Devices, SocketConfig, make_wa_client
-
     auth_dir = "./nadeem_auth"
     os.makedirs(auth_dir, exist_ok=True)
-
     console.print("[bold bright_cyan]🔗 CONNECTING TO WHATSAPP...[/bold bright_cyan]")
     sline()
-
     try:
         client = await make_wa_client(
             auth_folder=auth_dir,
@@ -877,29 +678,22 @@ async def connect_whatsapp(phone_number=None, mode="pair", state=None):
 
     def add_live_groups(items):
         try:
-            if not items:
-                return
-            if isinstance(items, dict):
-                items = list(items.values())
+            if not items: return
+            if isinstance(items, dict): items = list(items.values())
             for g in items:
                 gid, gname = parse_group_obj(g)
                 if gid:
-                    live_groups[gid] = {"id": gid, "name": gname,
-                                        "participants": extract_participants_from_group_obj(g)}
-        except Exception:
-            pass
+                    live_groups[gid] = {"id": gid, "name": gname, "participants": extract_participants_from_group_obj(g)}
+        except Exception: pass
 
-    for ev_name in ["groups.upsert", "groups.update", "chats.set", "messaging-history.set"]:
-        try:
-            client.on(ev_name, lambda data: add_live_groups(data))
-        except Exception:
-            pass
+    for ev_name in ["groups.upsert","groups.update","groups.replace","chats.set","chats.upsert","messaging-history.set"]:
+        try: client.on(ev_name, lambda data: add_live_groups(data))
+        except Exception: pass
 
     async def request_code_once():
         nonlocal code_sent
         async with code_lock:
-            if code_sent or not phone_number:
-                return
+            if code_sent or not phone_number: return
             code_sent = True
             try:
                 console.print("[bold bright_yellow]⏳ REQUESTING PAIRING CODE...[/bold bright_yellow]")
@@ -917,616 +711,219 @@ async def connect_whatsapp(phone_number=None, mode="pair", state=None):
     async def on_update(update):
         try:
             conn = update.get("connection") if isinstance(update, dict) else getattr(update, "connection", None)
-            qr = update.get("qr") if isinstance(update, dict) else getattr(update, "qr", None)
-            if conn and str(conn).lower() == "open":
-                paired.set()
-            if qr and mode == "pair" and phone_number and not code_sent:
-                await request_code_once()
-        except Exception:
-            pass
+            if conn and str(conn).lower() == "open": paired.set()
+        except Exception: pass
 
-    try:
-        client.on("connection.update", on_update)
-    except Exception:
-        pass
+    try: client.on("connection.update", on_update)
+    except Exception: pass
 
-    try:
-        asyncio.create_task(client.connect())
+    try: asyncio.create_task(client.connect())
     except Exception as e:
         console.print(f"[bold red]❌ CONNECT FAILED: {e}[/bold red]")
         return None, {}
 
     if mode == "pair" and phone_number:
         await asyncio.sleep(3)
-        if not code_sent:
-            await request_code_once()
+        if not code_sent: await request_code_once()
 
-    try:
-        await asyncio.wait_for(paired.wait(), timeout=180)
+    try: await asyncio.wait_for(paired.wait(), timeout=180)
     except asyncio.TimeoutError:
         console.print("[bold red]❌ CONNECTION TIMED OUT.[/bold red]")
         return None, {}
 
     await asyncio.sleep(6)
     user_name = extract_user_name(client)
+    self_jid = get_self_jid(client)
+    self_number = self_jid.split("@")[0].split(":")[0] if self_jid else ""
     if state:
         state.user_name = user_name
         state.connected = True
         state.client = client
+        state.self_number = self_number
+        state.is_admin = (self_number == ADMIN_PHONE_NUMBER)
         state.live_groups.update(live_groups)
     return client, live_groups
 
+async def auto_ensure_connected(state):
+    if state.client and state.connected: return True
+    creds_path = os.path.join("./nadeem_auth", "creds.json")
+    if not os.path.isfile(creds_path): return False
+    console.print("[bold bright_yellow]🔄 AUTO-CONNECTING SAVED SESSION...[/bold bright_yellow]")
+    sline()
+    client, groups = await connect_whatsapp(phone_number=None, mode="reconnect", state=state)
+    if client:
+        clear_screen(); show_logo(fast=True)
+        console.print(f"[bold bright_green]✅ SAVED SESSION CONNECTED[/bold bright_green]")
+        console.print(f"[bold bright_yellow]👤 NAME:[/bold bright_yellow] [bold bright_cyan]{state.user_name}[/bold bright_cyan]")
+        console.print(f"[bold bright_yellow]📱 NUMBER:[/bold bright_yellow] [bold bright_cyan]+{state.self_number}[/bold bright_cyan]")
+        if state.is_admin: console.print(f"[bold bright_green]👑 ADMIN ACCESS GRANTED[/bold bright_green]")
+        dline(); return True
+    return False
+
 # ============================================================
-# 15. APPROVAL REQUEST FLOW (USER SIDE)
+# CORE SEND (unchanged from v9.8)
 # ============================================================
-async def do_approval_request(state):
-    key = generate_approval_key()
-    key_display = format_key_display(key)
-
-    clear_screen()
-    show_logo()
-    console.print("[bold bright_yellow]🔐 APPROVAL REQUIRED 🔐[/bold bright_yellow]")
-    dline()
-    console.print("[bold bright_cyan]YOUR 15-CHAR KEY:[/bold bright_cyan]")
-    console.print(Align.center(Text(key_display, style="bold bright_green")))
-    dline()
-    console.print(f"[bright_cyan]📤 Sending to admin:[/bright_cyan] [bold yellow]+{ADMIN_NUMBER_FULL}[/bold yellow]")
-
-    msg_text = (
-        f"🔑 KEY_REQUEST\n"
-        f"KEY:{key}\n"
-        f"FROM:+{state.phone or 'UNKNOWN'}\n"
-        f"TIME:{time.strftime('%Y-%m-%d %H:%M:%S')}\n"
-        f"DEVICE:TERMUX"
-    )
-
-    sent_ok = False
+async def send_with_animation(client, jid, full_text, media_path, media_type, mime, tag="",
+                              mentions=None, mention_all=False, group_participants=None):
+    spin = ["⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"]
+    tag_u = str(tag).upper()
     try:
-        await state.client.send_message(ADMIN_JID, {"text": msg_text})
-        sent_ok = True
-        console.print("[bold bright_green]✅ Key sent to admin[/bold bright_green]")
-    except Exception as e:
-        console.print(f"[bold red]⚠ Auto-send failed: {e}[/bold red]")
-        console.print(f"[bold yellow]📱 Manually send this to +{ADMIN_NUMBER_FULL}:[/bold yellow]")
-        console.print(Align.center(Text(f"KEY:{key}", style="bold bright_green on black")))
+        for i in range(4):
+            sys.stdout.write(f"\r{Fore.LIGHTGREEN_EX}{spin[i%10]}  SENDING {tag_u}...{Style.RESET_ALL}")
+            sys.stdout.flush(); await asyncio.sleep(0.03)
+        sys.stdout.write("\r" + " " * 60 + "\r"); sys.stdout.flush()
+    except Exception: pass
+    return await send_message_raw(client, jid, full_text, media_path, media_type, mime,
+                                  mentions=mentions, mention_all=mention_all,
+                                  group_participants=group_participants)
 
-    dline()
-    console.print("[bold bright_yellow]⏳ WAITING FOR ADMIN APPROVAL...[/bold bright_yellow]")
-    console.print("[dim]Tool will auto-start when approved. Ctrl+C to cancel.[/dim]")
-    dline()
-
-    approval_event = asyncio.Event()
-    key_upper = key.upper()
-
-    async def on_approval_msg(data):
-        try:
-            for msg in extract_incoming_messages(data):
-                text = extract_message_text(msg)
-                sender = extract_sender_jid(msg)
-                if not text:
-                    continue
-                if not is_admin_number(sender):
-                    continue
-                upper = text.upper().replace("-", "").replace(" ", "")
-                if "APPROVED" in upper and key_upper in upper:
-                    approval_event.set()
-                    return
-        except Exception:
-            pass
-
-    try:
-        state.client.on("messages.upsert", on_approval_msg)
-    except Exception:
-        pass
-
-    try:
-        await asyncio.wait_for(approval_event.wait(), timeout=3600)
-    except asyncio.TimeoutError:
-        console.print("[bold red]❌ TIMEOUT — Approval not received in 1 hour.[/bold red]")
-        return False
-
-    save_local_approval(key, state.phone or "")
-    clear_screen()
-    show_logo()
-    console.print("[bold bright_green]✅✅✅ APPROVED! WELCOME TO NADEEM v10.1 ✅✅✅[/bold bright_green]")
-    console.print(f"[bright_cyan]KEY:[/bright_cyan] [bold bright_green]{key_display}[/bold bright_green]")
-    dline()
-    await asyncio.sleep(2.5)
-    return True
-
-# ============================================================
-# 16. VERIFY APPROVAL (revocation check)
-# ============================================================
-async def verify_approval_online(state):
-    data = load_local_approval()
-    key = str(data.get("key", "")).upper()
-    if not key:
-        return False
-    if not state.client:
-        return True
-
-    try:
-        await state.client.send_message(ADMIN_JID, {"text": f"VERIFY:{key}"})
-    except Exception:
-        return True
-
-    verify_event = asyncio.Event()
-    is_valid = [True]
-
-    async def on_verify_response(data):
-        try:
-            for msg in extract_incoming_messages(data):
-                text = extract_message_text(msg)
-                sender = extract_sender_jid(msg)
-                if not is_admin_number(sender):
-                    continue
-                upper = text.upper().replace("-", "").replace(" ", "")
-                if f"REVOKED:{key}" in upper or f"REVOKED{key}" in upper:
-                    is_valid[0] = False
-                    verify_event.set()
-                elif f"VALID:{key}" in upper or f"VALID{key}" in upper:
-                    is_valid[0] = True
-                    verify_event.set()
-        except Exception:
-            pass
-
-    try:
-        state.client.on("messages.upsert", on_verify_response)
-    except Exception:
-        pass
-
-    try:
-        await asyncio.wait_for(verify_event.wait(), timeout=12)
-    except asyncio.TimeoutError:
-        pass
-
-    return is_valid[0]
-
-# ============================================================
-# 17. ADMIN PANEL
-# ============================================================
-async def admin_panel(state):
-    if not state.client:
-        console.print("[bold red]❌ Admin panel needs WhatsApp connection.[/bold red]")
-        return
-
-    if not is_admin_device(state):
-        console.print(f"[bold red]❌ ACCESS DENIED — Admin number only (+{ADMIN_NUMBER_FULL})[/bold red]")
-        sline()
-        await asyncio.sleep(2)
-        return
-
-    pending_file = ADMIN_PENDING_FILE
-    approved_file = ADMIN_APPROVED_FILE
-
-    def load(file, default=None):
-        return _load_json(file, default if default is not None else {})
-
-    def save(file, data):
-        _save_json(file, data)
-
-    async def on_admin_msg(data):
-        try:
-            for msg in extract_incoming_messages(data):
-                text = extract_message_text(msg)
-                sender = extract_sender_jid(msg)
-                if not text or not sender:
-                    continue
-                upper = text.upper()
-
-                if "KEY:" in upper:
-                    match = re.search(r'KEY:?\s*([A-Z0-9\-]{10,})', upper)
-                    if match:
-                        key = match.group(1).replace("-", "").replace(" ", "")
-                        if len(key) >= 10:
-                            pending = load(pending_file, {})
-                            if key not in pending:
-                                pending[key] = {
-                                    "sender": sender,
-                                    "received_at": time.time(),
-                                    "raw": text[:200]
-                                }
-                                save(pending_file, pending)
-                                console.print(f"\n[bold yellow]📥 NEW KEY REQUEST:[/bold yellow] [bright_green]{format_key_display(key)}[/bright_green] [dim]from {sender}[/dim]")
-
-                if "VERIFY:" in upper:
-                    match = re.search(r'VERIFY:?\s*([A-Z0-9]{10,})', upper)
-                    if match:
-                        key = match.group(1).replace("-", "").replace(" ", "")
-                        approved = load(approved_file, {})
-                        try:
-                            if key in approved:
-                                await state.client.send_message(sender, {"text": f"VALID:{key}"})
-                            else:
-                                await state.client.send_message(sender, {"text": f"REVOKED:{key}"})
-                        except Exception:
-                            pass
-        except Exception:
-            pass
-
-    try:
-        state.client.on("messages.upsert", on_admin_msg)
-    except Exception:
-        pass
-
-    console.print("[bold bright_magenta]👑 ADMIN PANEL ACTIVATED — LISTENING FOR REQUESTS[/bold bright_magenta]")
-    await asyncio.sleep(1)
-
-    while True:
-        try:
-            clear_screen()
-            show_logo()
-            pending = load(pending_file, {})
-            approved = load(approved_file, {})
-
-            console.print("[bold bright_magenta]👑 NADEEM ADMIN PANEL 👑[/bold bright_magenta]")
-            dline()
-            console.print(f"[bright_cyan]📥 PENDING:[/bright_cyan] [bold yellow]{len(pending)}[/bold yellow] | "
-                          f"[bright_cyan]✅ APPROVED:[/bright_cyan] [bold bright_green]{len(approved)}[/bold bright_green]")
-            sline()
-            console.print("[bold bright_white]1.[/bold bright_white] [cyan]View Pending Requests[/cyan]")
-            console.print("[bold bright_white]2.[/bold bright_white] [green]View Approved Keys[/green]")
-            console.print("[bold bright_white]3.[/bold bright_white] [yellow]Approve a Key[/yellow]")
-            console.print("[bold bright_white]4.[/bold bright_white] [red]Remove Approval[/red]")
-            console.print("[bold bright_white]5.[/bold bright_white] [magenta]Back to Main Menu[/magenta]")
-            sline()
-
-            choice = stylish_input("SELECT (1-5)", color="bright_green").lower()
-
-            if choice == "1":
-                clear_screen()
-                console.print("[bold bright_yellow]📥 PENDING REQUESTS[/bold bright_yellow]")
-                dline()
-                if not pending:
-                    console.print("[bold yellow]No pending requests.[/bold yellow]")
-                else:
-                    for key, info in pending.items():
-                        console.print(f"[bold bright_cyan]KEY:[/bold bright_cyan] [bold bright_green]{format_key_display(key)}[/bold bright_green]")
-                        console.print(f"[dim]  Sender: {info.get('sender', 'N/A')}[/dim]")
-                        console.print(f"[dim]  Time:   {time.ctime(info.get('received_at', 0))}[/dim]")
-                        sline()
-                try:
-                    input("\nPress Enter to continue...")
-                except Exception:
-                    pass
-
-            elif choice == "2":
-                clear_screen()
-                console.print("[bold bright_green]✅ APPROVED KEYS[/bold bright_green]")
-                dline()
-                if not approved:
-                    console.print("[bold yellow]No approved keys.[/bold yellow]")
-                else:
-                    for key, info in approved.items():
-                        console.print(f"[bold bright_cyan]KEY:[/bold bright_cyan] [bold bright_green]{format_key_display(key)}[/bold bright_green]")
-                        console.print(f"[dim]  Phone:     {info.get('phone', 'N/A')}[/dim]")
-                        console.print(f"[dim]  Approved:  {time.ctime(info.get('approved_at', 0))}[/dim]")
-                        sline()
-                try:
-                    input("\nPress Enter to continue...")
-                except Exception:
-                    pass
-
-            elif choice == "3":
-                clear_screen()
-                console.print("[bold bright_yellow]✅ APPROVE A KEY[/bold bright_yellow]")
-                console.print(f"[dim]Pending keys: {len(pending)}[/dim]")
-                dline()
-                if not pending:
-                    console.print("[bold yellow]No pending requests to approve.[/bold yellow]")
-                    try:
-                        input("\nPress Enter...")
-                    except Exception:
-                        pass
-                    continue
-
-                keys_list = list(pending.keys())
-                for i, k in enumerate(keys_list, 1):
-                    console.print(f"  {i}. {format_key_display(k)}  [dim]from {pending[k].get('sender','?')}[/dim]")
-                sline()
-                raw_in = stylish_input("KEY TO APPROVE (OR #NUMBER)", color="bright_green").strip()
-                if not raw_in:
-                    continue
-
-                chosen_key = None
-                if raw_in.isdigit() and 1 <= int(raw_in) <= len(keys_list):
-                    chosen_key = keys_list[int(raw_in) - 1]
-                else:
-                    candidate = raw_in.upper().replace("-", "").replace(" ", "")
-                    if candidate in pending:
-                        chosen_key = candidate
-
-                if not chosen_key:
-                    console.print("[bold red]❌ Key not found in pending.[/bold red]")
-                    try:
-                        input("Press Enter...")
-                    except Exception:
-                        pass
-                    continue
-
-                approved[chosen_key] = {
-                    "phone": pending[chosen_key].get("sender", ""),
-                    "approved_at": time.time()
-                }
-                save(approved_file, approved)
-
-                sender = pending[chosen_key].get("sender")
-                if sender:
-                    try:
-                        await state.client.send_message(sender, {
-                            "text": f"✅ APPROVED\nKEY:{chosen_key}\nTime:{time.strftime('%Y-%m-%d %H:%M:%S')}"
-                        })
-                        console.print(f"[bold bright_green]✅ User notified: {sender}[/bold bright_green]")
-                    except Exception as e:
-                        console.print(f"[bold yellow]⚠ Could not notify: {e}[/bold yellow]")
-
-                del pending[chosen_key]
-                save(pending_file, pending)
-                console.print(f"[bold bright_green]✅ APPROVED: {format_key_display(chosen_key)}[/bold bright_green]")
-                try:
-                    input("\nPress Enter...")
-                except Exception:
-                    pass
-
-            elif choice == "4":
-                clear_screen()
-                console.print("[bold bright_red]🗑 REMOVE APPROVAL[/bold bright_red]")
-                dline()
-                if not approved:
-                    console.print("[bold yellow]No approved keys to remove.[/bold yellow]")
-                    try:
-                        input("\nPress Enter...")
-                    except Exception:
-                        pass
-                    continue
-
-                keys_list = list(approved.keys())
-                for i, k in enumerate(keys_list, 1):
-                    console.print(f"  {i}. {format_key_display(k)}  [dim]{approved[k].get('phone','?')}[/dim]")
-                sline()
-                raw_in = stylish_input("KEY TO REMOVE (OR #NUMBER)", color="bright_green").strip()
-                if not raw_in:
-                    continue
-
-                chosen_key = None
-                if raw_in.isdigit() and 1 <= int(raw_in) <= len(keys_list):
-                    chosen_key = keys_list[int(raw_in) - 1]
-                else:
-                    candidate = raw_in.upper().replace("-", "").replace(" ", "")
-                    if candidate in approved:
-                        chosen_key = candidate
-
-                if not chosen_key:
-                    console.print("[bold red]❌ Key not found.[/bold red]")
-                    try:
-                        input("Press Enter...")
-                    except Exception:
-                        pass
-                    continue
-
-                try:
-                    user_jid = approved[chosen_key].get("phone")
-                    if user_jid and "@" not in user_jid:
-                        user_jid = f"{user_jid}@s.whatsapp.net"
-                    if user_jid:
-                        await state.client.send_message(user_jid, {
-                            "text": f"❌ REVOKED:{chosen_key}\nYour approval has been removed."
-                        })
-                        console.print(f"[bold yellow]📤 Revocation sent to {user_jid}[/bold yellow]")
-                except Exception:
-                    pass
-
-                del approved[chosen_key]
-                save(approved_file, approved)
-                console.print(f"[bold bright_green]✅ REMOVED: {format_key_display(chosen_key)}[/bold bright_green]")
-                try:
-                    input("\nPress Enter...")
-                except Exception:
-                    pass
-
-            elif choice == "5":
-                break
-
-        except KeyboardInterrupt:
-            break
-        except Exception as e:
-            console.print(f"[dim red]⚠ Admin panel error: {e}[/dim red]")
-            await asyncio.sleep(1)
-
-# ============================================================
-# 18. CORE SEND LOGIC (FIXED SYNTAX HERE)
-# ============================================================
 def build_caption(header, body, last):
     parts = [p for p in (header, body, last) if p and str(p).strip()]
     return " ".join(parts)
 
+async def reset_signal_session(client, jid):
+    try:
+        auth = getattr(client, "auth_state", None) or getattr(client, "authState", None)
+        if auth and hasattr(auth, "keys") and auth.keys:
+            keys = auth.keys
+            if hasattr(keys, "set"):
+                try:
+                    await keys.set({"session":{jid:None},"sender-key":{jid:None},
+                                    "sender-key-memory":{jid:None},"device-list":{jid:None}})
+                except Exception: pass
+        store = getattr(client, "store", None)
+        if store and hasattr(store, "contacts") and isinstance(store.contacts, dict):
+            store.contacts.pop(jid, None)
+    except Exception: pass
+
 async def force_assert_sessions(client, jid):
     try:
-        for name in ("assert_sessions", "assertSessions"):
+        for name in ("assert_sessions","assertSessions"):
             fn = getattr(client, name, None)
             if callable(fn):
                 try:
                     res = fn([jid], True)
-                    if asyncio.iscoroutine(res):
-                        await asyncio.wait_for(res, timeout=8)
-                except Exception:
-                    pass
-    except Exception:
-        pass
+                    if asyncio.iscoroutine(res): await asyncio.wait_for(res, timeout=8)
+                except Exception: pass
+    except Exception: pass
 
-async def invoke_send_any(client, jid, payload):
-    """
-    FIXED: Keyword arguments are now called via lambdas
-    instead of invalid tuple syntax.
-    """
-    send_fns = []
-    for name in ("send_message", "sendMessage"):
-        fn = getattr(client, name, None)
-        if callable(fn):
-            send_fns.append(fn)
-
-    if not send_fns:
-        return False
-
+async def invoke_send_any(client, jid, payload, nonce=None):
+    send_fns = [getattr(client, n) for n in ("send_message","sendMessage") if callable(getattr(client, n, None))]
+    if not send_fns: return False
     for fn in send_fns:
-        attempts = [
-            lambda f=fn: f(jid, payload),
-            lambda f=fn: f(jid=jid, message=payload),
-            lambda f=fn: f(jid=jid, content=payload),
-        ]
-
+        attempts = [lambda f=fn: f(jid, payload),
+                    lambda f=fn: f(jid=jid, message=payload),
+                    lambda f=fn: f(jid=jid, content=payload)]
+        if nonce: attempts.insert(1, lambda f=fn: f(jid, payload, {"nonce": nonce}))
         for call in attempts:
             try:
                 res = call()
-                if asyncio.iscoroutine(res):
-                    await asyncio.wait_for(res, timeout=15)
+                if asyncio.iscoroutine(res): await asyncio.wait_for(res, timeout=15)
                 return True
-            except TypeError:
-                continue
-            except Exception:
-                continue
-
+            except TypeError: continue
+            except Exception: continue
     return False
 
 async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
                            mentions=None, mention_all=False, group_participants=None):
-    if not client:
-        return False
-
+    if not client: return False
+    await reset_signal_session(client, jid)
     await force_assert_sessions(client, jid)
-    await asyncio.sleep(0.25)
-
+    await asyncio.sleep(0.15)
     participant_jids = group_participants or []
     if mention_all and not participant_jids:
         participant_jids = await fetch_group_participants(client, jid)
-
     if media_path and media_type and os.path.isfile(media_path):
         try:
-            with open(media_path, "rb") as f:
-                data = f.read()
-        except Exception:
-            return False
+            with open(media_path, "rb") as f: data = f.read()
+        except Exception: return False
         payload = {media_type: data}
-        if media_type != "audio" and full_text:
-            payload["caption"] = full_text
+        if media_type != "audio" and full_text: payload["caption"] = full_text
         if media_type == "document":
             payload["fileName"] = os.path.basename(media_path)
             payload["mimetype"] = mime or "application/octet-stream"
-        if mention_all:
-            payload["mention_all"] = True
-        if mentions:
-            payload["mentions"] = mentions
+        elif mime: payload["mimetype"] = mime
+        if mention_all: payload["mention_all"] = True
+        if mentions: payload["mentions"] = mentions
         return await invoke_send_any(client, jid, payload)
-
     payload = {"text": full_text}
-    if mention_all:
-        payload["mention_all"] = True
-    if mentions:
-        payload["mentions"] = mentions
+    if mention_all: payload["mention_all"] = True
+    if mentions: payload["mentions"] = mentions
     return await invoke_send_any(client, jid, payload)
 
 async def send_payload_once(client, jid, target_name, header, payload, last, speed,
                             mention_target=None, mention_type="none", group_participants=None):
     target_u = str(target_name).upper()
     lines = payload.get('lines', [])
-
-    mentions = None
-    mention_all = False
-    mention_prefix = ""
+    mentions, mention_all, mention_prefix = None, False, ""
     participant_jids = group_participants or []
-
-    if mention_type in ("phone", "multi") and mention_target:
+    if mention_type in ("phone","multi") and mention_target:
         nums = mention_target if isinstance(mention_target, list) else [mention_target]
-        mentions = []
-        prefixes = []
+        mentions, prefixes = [], []
         for n in nums:
             n_str = str(n).strip()
             if "@" in n_str:
-                mentions.append(n_str)
-                prefixes.append("@" + n_str.split("@")[0] + " ")
+                mentions.append(n_str); prefixes.append("@" + n_str.split("@")[0] + " ")
             else:
-                mentions.append(f"{n_str}@s.whatsapp.net")
-                prefixes.append(f"@{n_str} ")
+                mentions.append(f"{n_str}@s.whatsapp.net"); prefixes.append(f"@{n_str} ")
         mention_prefix = " ".join(prefixes)
     elif mention_type == "all":
-        mention_all = True
-        mention_prefix = "@all "
-        if not participant_jids:
-            participant_jids = await fetch_group_participants(client, jid)
-
+        mention_all = True; mention_prefix = "@all "
+        if not participant_jids: participant_jids = await fetch_group_participants(client, jid)
     if lines:
-        valid_lines = [ln for ln in lines if ln and str(ln).strip()]
-        if not valid_lines:
-            valid_lines = ["(EMPTY FILE)"]
-        line_idx = 0
-        count = 0
-        failed = 0
+        valid_lines = [ln for ln in lines if ln and str(ln).strip()] or ["(EMPTY FILE)"]
+        line_idx, count, failed = 0, 0, 0
         await asyncio.sleep(0.8)
-
         try:
             while True:
-                current_body = ""
-                attempts = 0
+                current_body, attempts = "", 0
                 while attempts < len(valid_lines):
                     cand = valid_lines[line_idx % len(valid_lines)]
-                    line_idx += 1
-                    attempts += 1
-                    if cand and str(cand).strip():
-                        current_body = str(cand).strip()
-                        break
-                if not current_body:
-                    continue
-
+                    line_idx += 1; attempts += 1
+                    if cand and str(cand).strip(): current_body = str(cand).strip(); break
+                if not current_body: continue
                 count += 1
                 full_text = mention_prefix + build_caption(header, current_body, last)
                 console.print(f"[bold bright_green]📤 SENDING #{count} → {target_u}[/bold bright_green]", soft_wrap=True)
                 console.print(Text(f"   {full_text}", style="bright_green"), soft_wrap=True)
-
                 try:
-                    success = await send_with_animation(
-                        client, jid, full_text, None, None, None, f"#{count}",
-                        mentions=mentions, mention_all=mention_all,
-                        group_participants=participant_jids
-                    )
-                except Exception:
+                    success = await send_with_animation(client, jid, full_text, None, None, None, f"#{count}",
+                                                       mentions=mentions, mention_all=mention_all,
+                                                       group_participants=participant_jids)
+                except Exception as e:
                     success = False
-
+                    console.print(f"[dim red]⚠ SEND ERROR: {e}[/dim red]")
                 if not success:
                     failed += 1
                     console.print(f"[bold bright_red]❌ FAILED #{count}[/bold bright_red]")
                 sline()
-
                 if speed > 0:
-                    try:
-                        await asyncio.sleep(speed)
-                    except asyncio.CancelledError:
-                        raise
+                    try: await asyncio.sleep(speed)
+                    except (KeyboardInterrupt, asyncio.CancelledError): raise
+                    except Exception: pass
         except (KeyboardInterrupt, asyncio.CancelledError):
-            print()
+            print(); dline()
+            try:
+                console.print(make_panel(
+                    f"[bold bright_yellow]⏹ STOPPED[/bold bright_yellow]\n"
+                    f"[bright_cyan]SENT:[/bright_cyan] [bold bright_green]{count - failed}[/bold bright_green] | "
+                    f"[bright_cyan]FAILED:[/bright_cyan] [bold bright_red]{failed}[/bold bright_red] | "
+                    f"[bright_cyan]TOTAL:[/bright_cyan] [bold bright_white]{count}[/bold bright_white]",
+                    border_style="bright_yellow", title="SUMMARY"))
+            except Exception: pass
             dline()
-            console.print(make_panel(
-                f"[bold bright_yellow]⏹ STOPPED[/bold bright_yellow]\n"
-                f"[bright_cyan]SENT:[/bright_cyan] [bold bright_green]{count - failed}[/bold bright_green] | "
-                f"[bright_cyan]FAILED:[/bright_cyan] [bold bright_red]{failed}[/bold bright_red] | "
-                f"[bright_cyan]TOTAL:[/bright_cyan] [bold bright_white]{count}[/bold bright_white]",
-                border_style="bright_yellow", title="SUMMARY"))
-            dline()
+        except Exception as e: console.print(f"[dim red]⚠ LOOP ERROR: {e}[/dim red]")
     else:
         full_text = mention_prefix + build_caption(header, '', last)
         console.print(f"[bold bright_green]📤 SENDING MEDIA → {target_u}[/bold bright_green]", soft_wrap=True)
-        if full_text:
-            console.print(Text(f"   {full_text}", style="bright_green"), soft_wrap=True)
+        if full_text: console.print(Text(f"   {full_text}", style="bright_green"), soft_wrap=True)
         try:
-            success = await send_with_animation(
-                client, jid, full_text,
-                payload.get('path'), payload.get('type'), payload.get('mime'), "MEDIA",
-                mentions=mentions, mention_all=mention_all,
-                group_participants=participant_jids
-            )
-        except Exception:
-            success = False
-        if not success:
-            console.print("[bold bright_red]❌ MEDIA FAILED[/bold bright_red]")
+            success = await send_with_animation(client, jid, full_text, payload.get('path'),
+                                               payload.get('type'), payload.get('mime'), "MEDIA",
+                                               mentions=mentions, mention_all=mention_all,
+                                               group_participants=participant_jids)
+        except Exception: success = False
+        if not success: console.print(f"[bold bright_red]❌ MEDIA FAILED[/bold bright_red]")
         sline()
 
 async def fetch_groups_smart(client, live_groups):
@@ -1534,87 +931,352 @@ async def fetch_groups_smart(client, live_groups):
     try:
         for attr in dir(client):
             low = attr.lower()
-            if "group" in low and any(k in low for k in ("fetch", "get", "all", "list")):
+            if "group" in low and any(k in low for k in ("fetch","get","all","participating","list")):
                 fn = getattr(client, attr, None)
                 if callable(fn):
                     try:
                         res = fn()
-                        if asyncio.iscoroutine(res):
-                            res = await asyncio.wait_for(res, timeout=15)
+                        if asyncio.iscoroutine(res): res = await asyncio.wait_for(res, timeout=15)
                         if res:
                             if isinstance(res, dict):
                                 for k, v in res.items():
                                     gid, gname = parse_group_obj(v, fallback_id=k)
-                                    if gid:
-                                        groups[gid] = {"id": gid, "name": gname,
-                                                       "participants": extract_participants_from_group_obj(v)}
+                                    if gid: groups[gid] = {"id":gid,"name":gname,"participants":extract_participants_from_group_obj(v)}
                             elif isinstance(res, list):
                                 for v in res:
                                     gid, gname = parse_group_obj(v)
-                                    if gid:
-                                        groups[gid] = {"id": gid, "name": gname,
-                                                       "participants": extract_participants_from_group_obj(v)}
-                            if groups:
-                                return list(groups.values())
-                    except Exception:
-                        continue
-        for g in extract_groups_from_client(client):
-            groups[g["id"]] = g
-        if groups:
-            return list(groups.values())
+                                    if gid: groups[gid] = {"id":gid,"name":gname,"participants":extract_participants_from_group_obj(v)}
+                            if groups: return list(groups.values())
+                    except Exception: continue
+        for g in extract_groups_from_client(client): groups[g["id"]] = g
+        if groups: return list(groups.values())
         await asyncio.sleep(5)
-        for g in extract_groups_from_client(client):
-            groups[g["id"]] = g
-    except Exception:
-        pass
+        for g in extract_groups_from_client(client): groups[g["id"]] = g
+    except Exception: pass
     return list(groups.values())
 
 # ============================================================
-# 19. MAIN MENU
+# 🔐 APPROVAL: USER SIDE
+# ============================================================
+async def user_check_or_request_approval(client, self_number, user_name):
+    """Returns 'approved' | 'rejected' | 'timeout' | 'error'"""
+    approvals = load_json_file(APPROVAL_FILE, {})
+
+    # Already approved? Verify with admin
+    if self_number in approvals and approvals[self_number].get("status") == "approved":
+        key = approvals[self_number].get("key", "")
+        console.print(f"[bold bright_cyan]🔍 VERIFYING EXISTING APPROVAL WITH ADMIN...[/bold bright_cyan]")
+        sline()
+        verify_result = await user_verify_with_admin(client, self_number, key)
+        if verify_result == "approved":
+            console.print("[bold bright_green]✅ APPROVAL STILL VALID[/bold bright_green]")
+            return "approved"
+        elif verify_result == "revoked":
+            console.print("[bold bright_red]❌ APPROVAL REVOKED BY ADMIN[/bold bright_red]")
+            approvals.pop(self_number, None)
+            save_json_file(APPROVAL_FILE, approvals)
+            return "revoked"
+        # If unknown/timeout, trust local approval
+        console.print("[dim yellow]⚠ VERIFY UNKNOWN — TRUSTING LOCAL APPROVAL[/dim yellow]")
+        return "approved"
+
+    # New approval request
+    key = generate_15_digit_key()
+    admin_jid = f"{ADMIN_PHONE_NUMBER}@s.whatsapp.net"
+    msg = f"APPROVAL_REQUEST {key} {self_number} {user_name}"
+    console.print("[bold bright_yellow]📤 SENDING APPROVAL REQUEST TO ADMIN...[/bold bright_yellow]")
+    console.print(f"[bold white on blue]  🔑 YOUR KEY: {key}  [/bold white on blue]")
+    sline()
+
+    try:
+        await send_message_raw(client, admin_jid, msg, None, None, None)
+    except Exception as e:
+        console.print(f"[bold red]❌ FAILED TO SEND REQUEST: {e}[/bold red]")
+        return "error"
+
+    console.print("[bold bright_cyan]⏳ WAITING FOR ADMIN APPROVAL...[/bold bright_cyan]")
+    console.print("[dim bright_cyan]ADMIN WILL REPLY: APPROVED <key>[/dim bright_cyan]")
+    sline()
+
+    result = {"status": None}
+    done = asyncio.Event()
+
+    async def on_msg(data):
+        messages = data if isinstance(data, list) else [data]
+        for m in messages:
+            try:
+                if message_is_from_me(m): continue
+                sender = extract_sender_number(m)
+                text = extract_message_text(m).upper()
+                if sender == ADMIN_PHONE_NUMBER:
+                    if f"APPROVED {key}" in text or f"APPROVED{key}" in text:
+                        result["status"] = "approved"; done.set(); return
+                    elif f"REJECTED {key}" in text or f"REJECTED{key}" in text:
+                        result["status"] = "rejected"; done.set(); return
+            except Exception: pass
+
+    try: client.on("messages.upsert", on_msg)
+    except Exception: pass
+
+    try:
+        await asyncio.wait_for(done.wait(), timeout=APPROVAL_TIMEOUT)
+    except asyncio.TimeoutError:
+        return "timeout"
+
+    if result["status"] == "approved":
+        approvals[self_number] = {"key": key, "status": "approved",
+                                  "approved_at": time.time(), "name": user_name}
+        save_json_file(APPROVAL_FILE, approvals)
+        return "approved"
+    return "rejected"
+
+async def user_verify_with_admin(client, self_number, key):
+    admin_jid = f"{ADMIN_PHONE_NUMBER}@s.whatsapp.net"
+    msg = f"VERIFY {key} {self_number}"
+    try:
+        await send_message_raw(client, admin_jid, msg, None, None, None)
+    except Exception: return "unknown"
+    result = {"status": None}
+    done = asyncio.Event()
+
+    async def on_msg(data):
+        messages = data if isinstance(data, list) else [data]
+        for m in messages:
+            try:
+                if message_is_from_me(m): continue
+                sender = extract_sender_number(m)
+                text = extract_message_text(m).upper()
+                if sender == ADMIN_PHONE_NUMBER:
+                    if f"VERIFIED {key}" in text or f"STILL_APPROVED {key}" in text:
+                        result["status"] = "approved"; done.set(); return
+                    elif f"REVOKED {key}" in text:
+                        result["status"] = "revoked"; done.set(); return
+            except Exception: pass
+
+    try: client.on("messages.upsert", on_msg)
+    except Exception: pass
+
+    try:
+        await asyncio.wait_for(done.wait(), timeout=VERIFY_TIMEOUT)
+    except asyncio.TimeoutError:
+        return "unknown"
+    return result["status"] or "unknown"
+
+# ============================================================
+# 👑 APPROVAL: ADMIN SIDE
+# ============================================================
+def load_admin_data():
+    data = load_json_file(ADMIN_DATA_FILE, {})
+    if not isinstance(data, dict): data = {}
+    data.setdefault("pending", {})
+    data.setdefault("approved", {})
+    data.setdefault("revoked", {})
+    return data
+
+def save_admin_data(data):
+    save_json_file(ADMIN_DATA_FILE, data)
+
+async def admin_send_reply(client, target_jid, text):
+    try:
+        await send_message_raw(client, target_jid, text, None, None, None)
+        return True
+    except Exception: return False
+
+async def admin_panel(client):
+    """Admin panel — manage all approvals from Termux"""
+    data = load_admin_data()
+
+    # Message listener
+    async def on_msg(payload):
+        try:
+            messages = payload if isinstance(payload, list) else [payload]
+            for m in messages:
+                if message_is_from_me(m): continue
+                sender_num = extract_sender_number(m)
+                sender_jid = extract_sender_jid(m)
+                text = extract_message_text(m).strip()
+                text_u = text.upper()
+
+                if text_u.startswith("APPROVAL_REQUEST "):
+                    parts = text.split()
+                    if len(parts) >= 3:
+                        key = parts[1]
+                        user_num = parts[2]
+                        uname = " ".join(parts[3:]) if len(parts) > 3 else "UNKNOWN"
+                        data["pending"][key] = {
+                            "key": key, "number": user_num, "jid": sender_jid or f"{user_num}@s.whatsapp.net",
+                            "name": uname, "requested_at": time.time()
+                        }
+                        save_admin_data(data)
+                        console.print(f"\n[bold bright_green]📩 NEW REQUEST:[/bold bright_green] [bold cyan]+{user_num}[/bold cyan] ({uname}) — KEY: [bold yellow]{key}[/bold yellow]")
+                        sline()
+                elif text_u.startswith("VERIFY "):
+                    parts = text.split()
+                    if len(parts) >= 3:
+                        key = parts[1]; user_num = parts[2]
+                        # Check if revoked
+                        if user_num in data["revoked"]:
+                            await admin_send_reply(client, sender_jid or f"{user_num}@s.whatsapp.net",
+                                                   f"REVOKED {key}")
+                        elif user_num in data["approved"]:
+                            await admin_send_reply(client, sender_jid or f"{user_num}@s.whatsapp.net",
+                                                   f"STILL_APPROVED {key}")
+                        else:
+                            await admin_send_reply(client, sender_jid or f"{user_num}@s.whatsapp.net",
+                                                   f"REVOKED {key}")
+        except Exception as e:
+            console.print(f"[dim red]⚠ ADMIN LISTENER ERR: {e}[/dim red]")
+
+    try: client.on("messages.upsert", on_msg)
+    except Exception: pass
+
+    while True:
+        try:
+            clear_screen(); show_logo(fast=True)
+            console.print(Align.center(Text("👑 NADEEM ADMIN PANEL 👑", style="bold bright_magenta")))
+            console.print(Align.center(Text(f"Admin: +{ADMIN_PHONE_NUMBER}", style="bold bright_cyan")))
+            dline()
+
+            # Table summary
+            tbl = Table(box=box.SQUARE, show_header=False, border_style="bright_cyan",
+                        expand=False, width=BOX_WIDTH)
+            tbl.add_column(justify="left", ratio=1)
+            tbl.add_column(justify="center", ratio=1)
+            tbl.add_column(justify="center", ratio=1)
+            tbl.add_row(
+                f"[bold bright_green]1.[/bold bright_green] [bold white]📋 VIEW PENDING ({len(data['pending'])})[/bold white]",
+                f"[bold bright_green]2.[/bold bright_green] [bold white]✅ APPROVE[/bold white]",
+                f"[bold bright_green]3.[/bold bright_green] [bold white]❌ REJECT[/bold white]"
+            )
+            tbl.add_row(
+                f"[bold bright_green]4.[/bold bright_green] [bold white]📜 VIEW APPROVED ({len(data['approved'])})[/bold white]",
+                f"[bold bright_green]5.[/bold bright_green] [bold white]🚫 REVOKE APPROVAL[/bold white]",
+                f"[bold bright_green]Q.[/bold bright_green] [bold white]🚪 EXIT[/bold white]"
+            )
+            console.print(tbl, soft_wrap=True)
+            sline()
+            choice = stylish_input("SELECT OPTION", color="bright_green").lower()
+
+            if choice == "1":
+                if not data["pending"]:
+                    console.print("[bold yellow]📭 NO PENDING REQUESTS.[/bold yellow]")
+                else:
+                    rows = []
+                    for k, v in data["pending"].items():
+                        age = int((time.time() - v.get("requested_at", 0)) / 60)
+                        rows.append((v["key"], f"+{v['number']}", v.get("name","?")[:20], f"{age}m"))
+                    console.print(make_table("📋 PENDING APPROVALS",
+                        [("KEY","bright_yellow"),("NUMBER","bright_cyan"),("NAME","bright_green"),("AGE","dim")], rows))
+                console.input("\n[dim]PRESS ENTER TO CONTINUE...[/dim]")
+
+            elif choice == "2":
+                if not data["pending"]:
+                    console.print("[bold yellow]📭 NO PENDING.[/bold yellow]"); time.sleep(1); continue
+                rows = [(v["key"], f"+{v['number']}", v.get("name","?")[:20]) for v in data["pending"].values()]
+                console.print(make_table("✅ APPROVE WHICH?",
+                    [("KEY","bright_yellow"),("NUMBER","bright_cyan"),("NAME","bright_green")], rows))
+                sel = stylish_input("ENTER KEY TO APPROVE", color="bright_green")
+                if sel in data["pending"]:
+                    req = data["pending"].pop(sel)
+                    data["approved"][req["number"]] = {
+                        "key": sel, "number": req["number"], "name": req.get("name",""),
+                        "jid": req.get("jid",""), "approved_at": time.time()
+                    }
+                    data["revoked"].pop(req["number"], None)
+                    save_admin_data(data)
+                    ok = await admin_send_reply(client, req["jid"] or f"{req['number']}@s.whatsapp.net",
+                                                f"APPROVED {sel}")
+                    if ok:
+                        console.print(f"[bold bright_green]✅ APPROVED +{req['number']} — KEY: {sel}[/bold bright_green]")
+                    else:
+                        console.print(f"[bold yellow]⚠ APPROVED LOCALLY BUT REPLY FAILED[/bold yellow]")
+                else:
+                    console.print("[bold red]❌ KEY NOT FOUND IN PENDING.[/bold red]")
+                time.sleep(1.5)
+
+            elif choice == "3":
+                if not data["pending"]:
+                    console.print("[bold yellow]📭 NO PENDING.[/bold yellow]"); time.sleep(1); continue
+                rows = [(v["key"], f"+{v['number']}", v.get("name","?")[:20]) for v in data["pending"].values()]
+                console.print(make_table("❌ REJECT WHICH?",
+                    [("KEY","bright_yellow"),("NUMBER","bright_cyan"),("NAME","bright_green")], rows))
+                sel = stylish_input("ENTER KEY TO REJECT", color="bright_green")
+                if sel in data["pending"]:
+                    req = data["pending"].pop(sel)
+                    data["revoked"][req["number"]] = {
+                        "key": sel, "revoked_at": time.time()
+                    }
+                    save_admin_data(data)
+                    await admin_send_reply(client, req["jid"] or f"{req['number']}@s.whatsapp.net",
+                                           f"REJECTED {sel}")
+                    console.print(f"[bold bright_red]❌ REJECTED +{req['number']}[/bold bright_red]")
+                else:
+                    console.print("[bold red]❌ KEY NOT FOUND.[/bold red]")
+                time.sleep(1.5)
+
+            elif choice == "4":
+                if not data["approved"]:
+                    console.print("[bold yellow]📭 NO APPROVED USERS.[/bold yellow]")
+                else:
+                    rows = []
+                    for num, info in data["approved"].items():
+                        age = int((time.time() - info.get("approved_at", 0)) / 60)
+                        rows.append((f"+{num}", info.get("name","?")[:20], info.get("key","")[:8] + "...", f"{age}m"))
+                    console.print(make_table("📜 APPROVED USERS",
+                        [("NUMBER","bright_cyan"),("NAME","bright_green"),("KEY","bright_yellow"),("SINCE","dim")], rows))
+                console.input("\n[dim]PRESS ENTER TO CONTINUE...[/dim]")
+
+            elif choice == "5":
+                if not data["approved"]:
+                    console.print("[bold yellow]📭 NO APPROVED USERS.[/bold yellow]"); time.sleep(1); continue
+                rows = [(f"+{num}", info.get("name","?")[:20]) for num, info in data["approved"].items()]
+                console.print(make_table("🚫 REVOKE WHICH?",
+                    [("NUMBER","bright_cyan"),("NAME","bright_green")], rows))
+                sel = stylish_input("ENTER NUMBER TO REVOKE (NO +)", color="bright_green").lstrip("+")
+                if sel in data["approved"]:
+                    info = data["approved"].pop(sel)
+                    data["revoked"][sel] = {"key": info.get("key",""), "revoked_at": time.time()}
+                    save_admin_data(data)
+                    jid = info.get("jid") or f"{sel}@s.whatsapp.net"
+                    await admin_send_reply(client, jid, f"REVOKED {info.get('key','')}")
+                    console.print(f"[bold bright_red]🚫 REVOKED +{sel}[/bold bright_red]")
+                else:
+                    console.print("[bold red]❌ NUMBER NOT FOUND IN APPROVED.[/bold red]")
+                time.sleep(1.5)
+
+            elif choice == "q":
+                console.print("[bold bright_yellow]👋 ADMIN PANEL CLOSED.[/bold bright_yellow]")
+                dline(); break
+        except (KeyboardInterrupt, EOFError):
+            console.print("\n[bold bright_yellow]👋 ADMIN PANEL CLOSED.[/bold bright_yellow]"); break
+        except Exception as e:
+            console.print(f"[dim red]⚠ ERROR: {e}[/dim red]"); time.sleep(1)
+
+# ============================================================
+# MAIN MENU (unchanged)
 # ============================================================
 def build_main_menu_renderable(state):
     status_color = "bright_green" if state.connected else "bright_red"
     status_text = f"CONNECTED ➤ {state.user_name}" if state.connected else "NOT CONNECTED"
-
-    admin_flag = is_admin_device(state)
-    approval_flag = is_locally_approved()
-
     tbl = Table(box=box.SQUARE, show_header=False, show_edge=True,
                 border_style="bright_cyan", expand=True, padding=(0, 1))
     tbl.add_column(justify="center", ratio=1)
     tbl.add_column(justify="center", ratio=1)
     tbl.add_column(justify="center", ratio=1)
-
     tbl.add_row(
-        "[bold bright_green]1.[/bold bright_green] [bold bright_white]📱 PAIR & LOGIN[/bold bright_white]\n[dim]PAIR WHATSAPP[/dim]",
-        "[bold bright_green]2.[/bold bright_green] [bold bright_white]📤 BULK DIRECT[/bold bright_white]\n[dim]SEND TO NUMBER[/dim]",
-        "[bold bright_green]3.[/bold bright_green] [bold bright_white]👥 BULK GROUP[/bold bright_white]\n[dim]SEND TO GROUP[/dim]"
+        "[bold bright_green]1.[/bold bright_green] [bold bright_white]📱 PAIR WHATSAPP[/bold bright_white]\n[dim]PAIR & LOGIN[/dim]",
+        "[bold bright_green]2.[/bold bright_green] [bold bright_white]📤 SEND BULK DIRECT[/bold bright_white]\n[dim]TO NUMBER[/dim]",
+        "[bold bright_green]3.[/bold bright_green] [bold bright_white]👥 SEND BULK GROUP[/bold bright_white]\n[dim]TO GROUP[/dim]"
     )
-
-    if admin_flag:
-        tbl.add_row(
-            "[bold bright_magenta]4.[/bold bright_magenta] [bold bright_white]👑 ADMIN PANEL[/bold bright_white]\n[dim]APPROVE / REMOVE[/dim]",
-            "", ""
-        )
-
-    approval_status = "✅ ADMIN" if admin_flag else ("✅ APPROVED" if approval_flag else "❌ NOT APPROVED")
-    approval_color = "bright_magenta" if admin_flag else ("bright_green" if approval_flag else "bright_red")
-
     content = Group(
-        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v10.1 ⚡", style="bold bright_magenta")),
+        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.9 ⚡", style="bold bright_magenta")),
         Text.from_markup(f"[bright_cyan]STATUS:-[/bright_cyan] [{status_color}]{status_text.upper()}[/{status_color}]"),
-        Text.from_markup(f"[bright_cyan]APPROVAL:-[/bright_cyan] [{approval_color}]{approval_status}[/{approval_color}]"),
         Text(""),
-        tbl,
-        Text(""),
+        tbl, Text(""),
         Align.center(Text("💡 TYPE 'Q' OR CTRL+C TO EXIT", style="bold bright_yellow"))
     )
-
-    return Panel(content,
-                 title="[bold bright_yellow]⚡ MAIN MENU ⚡[/bold bright_yellow]",
-                 border_style="bright_magenta",
-                 padding=(0, 1),
-                 width=BOX_WIDTH, expand=False)
+    return Panel(content, title="[bold bright_yellow]⚡ MAIN MENU ⚡[/bold bright_yellow]",
+                 border_style="bright_magenta", padding=(0, 1), width=BOX_WIDTH, expand=False)
 
 async def main_menu(state):
     while True:
@@ -1622,259 +1284,162 @@ async def main_menu(state):
             dline()
             menu_lines = capture_and_print(build_main_menu_renderable(state))
             sline()
-            choice = stylish_input("SELECT OPTION", color="bright_green").lower()
+            choice = stylish_input("SELECT OPTION (1-3)", color="bright_green").lower()
             clear_last_lines(menu_lines + 2)
         except (KeyboardInterrupt, EOFError):
-            console.print("\n[bold bright_yellow]👋 EXITING...[/bold bright_yellow]")
-            break
-        except Exception:
-            continue
+            console.print("\n[bold bright_yellow]👋 EXITING...[/bold bright_yellow]"); break
+        except Exception: continue
 
         if choice == "1":
             try:
-                phone = get_phone()
-                state.phone = phone
+                phone = get_phone(); state.phone = phone
                 creds_path = os.path.join("./nadeem_auth", "creds.json")
                 if os.path.isfile(creds_path):
                     try:
                         shutil.rmtree("./nadeem_auth", ignore_errors=True)
                         os.makedirs("./nadeem_auth", exist_ok=True)
-                    except Exception:
-                        pass
-
+                    except Exception: pass
                 client, groups = await connect_whatsapp(phone_number=phone, mode="pair", state=state)
                 if client:
                     state.user_name = extract_user_name(client)
-                    clear_screen()
-                    show_logo(fast=True)
-                    console.print("[bold bright_green]✅ CONNECTED SUCCESSFULLY[/bold bright_green]")
+                    clear_screen(); show_logo(fast=True)
+                    console.print("[bold bright_green]✅ WHATSAPP CONNECTED[/bold bright_green]")
                     console.print(f"[bold bright_yellow]👤 NAME:[/bold bright_yellow] [bold bright_cyan]{state.user_name}[/bold bright_cyan]")
-
-                    if is_admin_device(state):
-                        console.print("[bold bright_magenta]👑 ADMIN ACCESS GRANTED[/bold bright_magenta]")
-                    elif not is_locally_approved():
-                        console.print("[bold bright_yellow]🔐 Approval required — redirecting...[/bold bright_yellow]")
-                        dline()
-                        await asyncio.sleep(2)
-                        if not await do_approval_request(state):
-                            console.print("[bold red]❌ Approval failed.[/bold red]")
-                            continue
-                    else:
-                        console.print("[bold bright_green]✅ APPROVED[/bold bright_green]")
-                    dline()
-                    await asyncio.sleep(1.5)
-                    clear_screen()
-                    show_logo(fast=True)
+                    dline(); await asyncio.sleep(1.2)
                 else:
                     console.print("[bold bright_red]❌ PAIRING FAILED.[/bold bright_red]")
-                    sline()
             except Exception as e:
                 console.print(f"[dim red]⚠ ERROR: {e}[/dim red]")
 
         elif choice == "2":
-            if not state.client:
-                console.print("[bold red]❌ Please pair WhatsApp first (option 1).[/bold red]")
-                sline()
-                continue
-            if not is_admin_device(state) and not is_locally_approved():
-                console.print("[bold red]❌ Approval required. Pair and request approval first.[/bold red]")
-                sline()
-                continue
             try:
+                if not await auto_ensure_connected(state): continue
                 targets = ask_target_numbers()
                 header = ask_header_name()
                 payload = load_message_payload()
                 speed = ask_speed()
                 last = ask_last_name()
                 for t in targets:
-                    jid = f"{t}@s.whatsapp.net"
-                    await send_payload_once(state.client, jid, t, header, payload, last, speed)
+                    await send_payload_once(state.client, f"{t}@s.whatsapp.net", t, header, payload, last, speed)
             except Exception as e:
                 console.print(f"[dim red]⚠ ERROR: {e}[/dim red]")
 
         elif choice == "3":
-            if not state.client:
-                console.print("[bold red]❌ Please pair WhatsApp first (option 1).[/bold red]")
-                sline()
-                continue
-            if not is_admin_device(state) and not is_locally_approved():
-                console.print("[bold red]❌ Approval required. Pair and request approval first.[/bold red]")
-                sline()
-                continue
             try:
-                console.print("[bold bright_yellow]⏳ FETCHING GROUPS...[/bold bright_yellow]")
+                if not await auto_ensure_connected(state): continue
+                console.print("[bold bright_yellow]⏳ FETCHING GROUPS...[/bold bright_yellow]", soft_wrap=True)
                 neon_spinner("LOADING GROUPS", 1.0)
                 groups = await fetch_groups_smart(state.client, state.live_groups)
                 if not groups:
-                    console.print("[bold red]❌ NO GROUPS FOUND.[/bold red]")
-                    sline()
-                    continue
-
+                    console.print("[bold red]❌ NO GROUPS FOUND.[/bold red]"); sline(); continue
                 rows = [(str(i), g["name"][:24], g["id"][:28]) for i, g in enumerate(groups, 1)]
-                table_lines = capture_and_print(make_table(
-                    "YOUR GROUPS",
-                    [("#", "dim"), ("NAME", "bright_cyan"), ("UID", "bright_green")], rows))
-                table_lines += capture_and_print(f"[dim bright_cyan]{LINE}[/dim bright_cyan]")
-
+                tl = capture_and_print(make_table("YOUR GROUPS",
+                    [("#","dim"),("NAME","bright_cyan"),("UID","bright_green")], rows))
+                tl += capture_and_print(f"[dim bright_cyan]{LINE}[/dim bright_cyan]")
                 selected = None
                 while not selected:
-                    sel = stylish_input("SELECT # OR UID (OR 'Q')", color="bright_green")
-                    clear_last_lines(table_lines + 1)
-                    if sel.lower() == "q":
-                        break
+                    sel = stylish_input("SELECT GROUP # OR UID (OR 'Q')", color="bright_green")
+                    clear_last_lines(tl + 1)
+                    if sel.lower() == "q": break
                     if sel.isdigit():
                         idx = int(sel)
-                        if 1 <= idx <= len(groups):
-                            selected = groups[idx - 1]
-                            break
+                        if 1 <= idx <= len(groups): selected = groups[idx - 1]; break
                     for g in groups:
-                        if sel == g["id"] or sel in g["id"]:
-                            selected = g
-                            break
+                        if sel == g["id"] or sel in g["id"]: selected = g; break
                     if not selected:
-                        console.print("[bold bright_red]❌ INVALID. TRY AGAIN.[/bold bright_red]")
-                        table_lines = capture_and_print(make_table(
-                            "YOUR GROUPS",
-                            [("#", "dim"), ("NAME", "bright_cyan"), ("UID", "bright_green")], rows))
-
-                if not selected:
-                    continue
-
+                        console.print("[bold red]❌ INVALID.[/bold red]")
+                        tl = capture_and_print(make_table("YOUR GROUPS",
+                            [("#","dim"),("NAME","bright_cyan"),("UID","bright_green")], rows))
+                        tl += capture_and_print(f"[dim bright_cyan]{LINE}[/dim bright_cyan]")
+                if not selected: continue
                 console.print(f"[bold bright_green]✅ GROUP: {str(selected['name']).upper()}[/bold bright_green]")
                 sline()
-                mention_type, mention_target = ask_mention_target()
+                mt, mtar = ask_mention_target()
                 header = ask_header_name()
                 payload = load_message_payload()
                 speed = ask_speed()
                 last = ask_last_name()
-
-                await send_payload_once(
-                    state.client, selected["id"], selected["name"],
-                    header, payload, last, speed,
-                    mention_target=mention_target, mention_type=mention_type,
-                    group_participants=selected.get("participants")
-                )
+                await send_payload_once(state.client, selected["id"], selected["name"],
+                                       header, payload, last, speed,
+                                       mention_target=mtar, mention_type=mt,
+                                       group_participants=selected.get("participants"))
             except Exception as e:
                 console.print(f"[dim red]⚠ ERROR: {e}[/dim red]")
 
-        elif choice == "4":
-            if not is_admin_device(state):
-                console.print("[bold red]❌ Admin access only.[/bold red]")
-                sline()
-                continue
-            await admin_panel(state)
-            clear_screen()
-            show_logo(fast=True)
-
         elif choice == "q":
-            console.print("[bold bright_yellow]👋 GOODBYE NADEEM![/bold bright_yellow]")
-            dline()
-            break
-
+            console.print("[bold bright_yellow]👋 GOODBYE NADEEM![/bold bright_yellow]"); dline(); break
         else:
-            console.print("[bold bright_red]❌ INVALID OPTION.[/bold bright_red]")
-            sline()
+            console.print("[bold bright_red]❌ INVALID OPTION.[/bold bright_red]"); sline()
 
 # ============================================================
-# 20. PRE-STARTUP APPROVAL GATE
-# ============================================================
-async def pre_startup_gate(state):
-    if state.already_paired:
-        console.print("[bold bright_yellow]🔄 AUTO-CONNECTING SAVED SESSION...[/bold bright_yellow]")
-        client, _ = await connect_whatsapp(phone_number=None, mode="reconnect", state=state)
-        if not client:
-            console.print("[bold red]⚠ Auto-connect failed. You can re-pair from menu option 1.[/bold red]")
-            return True
-
-        state.user_name = extract_user_name(client)
-        clear_screen()
-        show_logo(fast=True)
-        console.print(f"[bold bright_yellow]👤 NAME:[/bold bright_yellow] [bold bright_cyan]{state.user_name}[/bold bright_cyan]")
-
-        if is_admin_device(state):
-            console.print("[bold bright_magenta]👑 ADMIN ACCESS GRANTED — FULL CONTROL[/bold bright_magenta]")
-            dline()
-            await asyncio.sleep(2)
-            clear_screen()
-            show_logo(fast=True)
-            return True
-
-        if is_locally_approved():
-            console.print("[bold bright_green]✅ APPROVED — Verifying with admin...[/bold bright_green]")
-            valid = await verify_approval_online(state)
-            if not valid:
-                console.print("[bold bright_red]❌ Approval revoked by admin![/bold bright_red]")
-                try:
-                    os.remove(APPROVAL_FILE)
-                except Exception:
-                    pass
-                dline()
-                await asyncio.sleep(2)
-            else:
-                console.print("[bold bright_green]✅ Verification passed[/bold bright_green]")
-                dline()
-                await asyncio.sleep(1.5)
-                clear_screen()
-                show_logo(fast=True)
-                return True
-
-        console.print("[bold bright_yellow]🔐 APPROVAL REQUIRED[/bold bright_yellow]")
-        dline()
-        await asyncio.sleep(1.5)
-        return await do_approval_request(state)
-
-    console.print("[bold bright_yellow]🔐 FIRST-TIME SETUP[/bold bright_yellow]")
-    console.print("[bright_cyan]You need to pair WhatsApp first to request approval.[/bright_cyan]")
-    dline()
-    console.print("[bright_yellow]Press Enter to start pairing...[/bright_yellow]")
-    try:
-        input()
-    except Exception:
-        pass
-
-    phone = get_phone()
-    state.phone = phone
-
-    client, _ = await connect_whatsapp(phone_number=phone, mode="pair", state=state)
-    if not client:
-        console.print("[bold red]❌ Pairing failed. Exiting.[/bold red]")
-        return False
-
-    state.user_name = extract_user_name(client)
-
-    if is_admin_device(state):
-        console.print("[bold bright_magenta]👑 ADMIN DETECTED — FULL ACCESS[/bold bright_magenta]")
-        await asyncio.sleep(2)
-        clear_screen()
-        show_logo(fast=True)
-        return True
-
-    console.print("[bold bright_yellow]🔐 Requesting approval from admin...[/bold bright_yellow]")
-    await asyncio.sleep(1.5)
-    return await do_approval_request(state)
-
-# ============================================================
-# 21. MAIN
+# MAIN
 # ============================================================
 async def main():
     state = AppState()
     show_stylish_splash()
     loading_bar("INITIALIZING NADEEM ULTRA SYSTEM", 0.7)
-    clear_screen()
-    show_logo(fast=True)
+    clear_screen(); show_logo(fast=True)
 
-    try:
-        ready = await pre_startup_gate(state)
-        if not ready:
-            console.print("[bold bright_red]❌ Startup aborted. Tool requires approval.[/bold bright_red]")
+    # Step 1: Connect or pair
+    creds_exist = os.path.isfile("./nadeem_auth/creds.json")
+    if not creds_exist:
+        console.print("[bold bright_yellow]⚠ NO SAVED WHATSAPP SESSION[/bold bright_yellow]")
+        console.print("[bold bright_cyan]📱 PAIRING NEEDED TO CHECK APPROVAL[/bold bright_cyan]")
+        sline()
+        phone = get_phone()
+        state.phone = phone
+        client, groups = await connect_whatsapp(phone_number=phone, mode="pair", state=state)
+        if not client:
+            console.print("[bold bright_red]❌ PAIRING FAILED. EXITING.[/bold bright_red]")
+            return
+        clear_screen(); show_logo(fast=True)
+        console.print("[bold bright_green]✅ WHATSAPP PAIRED[/bold bright_green]")
+        console.print(f"[bold bright_yellow]👤 NAME:[/bold bright_yellow] [bold bright_cyan]{state.user_name}[/bold bright_cyan]")
+        console.print(f"[bold bright_yellow]📱 NUMBER:[/bold bright_yellow] [bold bright_cyan]+{state.self_number}[/bold bright_cyan]")
+        dline()
+        await asyncio.sleep(1.2)
+    else:
+        if not await auto_ensure_connected(state):
+            console.print("[bold bright_red]❌ AUTO-CONNECT FAILED.[/bold bright_red]")
             return
 
-        await main_menu(state)
+    # Step 2: Role detection
+    if state.is_admin:
+        console.print("[bold bright_green]👑 ADMIN DETECTED — OPENING ADMIN PANEL[/bold bright_green]")
+        dline()
+        await asyncio.sleep(1.2)
+        await admin_panel(state.client)
+        return
 
-    except KeyboardInterrupt:
-        console.print("\n[bold bright_red]⏹ STOPPED BY USER[/bold bright_red]")
-    except Exception as e:
-        console.print(f"[bold bright_red]❌ ERROR: {e}[/bold bright_red]")
+    # Step 3: User approval check
+    console.print("[bold bright_yellow]🔐 CHECKING APPROVAL STATUS...[/bold bright_yellow]")
+    sline()
+    result = await user_check_or_request_approval(state.client, state.self_number, state.user_name)
+
+    if result == "approved":
+        clear_screen(); show_logo(fast=True)
+        console.print("[bold bright_green]✅ APPROVED — WELCOME TO NADEEM TOOL[/bold bright_green]")
+        console.print(f"[bold bright_yellow]👤 USER:[/bold bright_yellow] [bold bright_cyan]{state.user_name}[/bold bright_cyan]")
+        dline()
+        await asyncio.sleep(1.5)
+        await main_menu(state)
+    elif result == "revoked":
+        console.print("[bold bright_red]❌ YOUR APPROVAL WAS REVOKED BY ADMIN.[/bold bright_red]")
+        console.print("[dim bright_cyan]CONTACT ADMIN OR RE-RUN TO REQUEST AGAIN.[/dim bright_cyan]")
+    elif result == "rejected":
+        console.print("[bold bright_red]❌ ADMIN REJECTED YOUR REQUEST.[/bold bright_red]")
+        console.print("[dim bright_cyan]CONTACT ADMIN FOR MORE INFO.[/dim bright_cyan]")
+    elif result == "timeout":
+        console.print("[bold bright_red]❌ APPROVAL TIMED OUT (10 MIN).[/bold bright_red]")
+        console.print("[dim bright_cyan]RE-RUN TO TRY AGAIN.[/dim bright_cyan]")
+    else:
+        console.print(f"[bold bright_red]❌ APPROVAL ERROR: {result}[/bold bright_red]")
+    dline()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        console.print("\n[bold bright_red]⏹ STOPPED BY BROKEN NADEEM.[/bold bright_red]")
+    except Exception as e:
+        console.print(f"[bold bright_red]❌ FATAL: {e}[/bold bright_red]")
