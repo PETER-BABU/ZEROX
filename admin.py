@@ -9,7 +9,7 @@ import json, os, re, sys, time, urllib.request, urllib.error
 # ============================================================
 # CONFIG — यहाँ अपना PAT और Gist ID भरें
 # ============================================================
-GITHUB_TOKEN = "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"
+GITHUB_TOKEN = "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"
 GIST_ID = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 GIST_FILENAME = "approved_keys.json"
 API_BASE = f"https://api.github.com/gists/{GIST_ID}"
