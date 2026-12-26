@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v10.0
-UPDATES:
+NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v10.1
+FIXED:
+  ✅ SYNTAX ERROR IN invoke_send_any FIXED
   ✅ 15-DIGIT APPROVAL KEY SYSTEM
   ✅ AUTO-SEND KEY TO ADMIN (917209101285)
   ✅ ADMIN PANEL IN TERMUX (APPROVE / REMOVE / VIEW)
@@ -18,7 +19,7 @@ import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, uuid, insp
 # 1. ADMIN + APPROVAL CONFIG
 # ============================================================
 ADMIN_NUMBER_RAW = "7209101285"
-ADMIN_NUMBER_FULL = "917209101285"   # with India country code
+ADMIN_NUMBER_FULL = "917209101285"
 ADMIN_JID = f"{ADMIN_NUMBER_FULL}@s.whatsapp.net"
 
 APPROVAL_FILE = "./nadeem_approval.json"
@@ -28,7 +29,6 @@ ADMIN_APPROVED_FILE = "./admin_approved.json"
 DEFAULT_COUNTRY_CODE = "91"
 
 def is_admin_number(phone):
-    """Flexible admin number match"""
     if not phone:
         return False
     clean = ''.join(c for c in str(phone) if c.isdigit())
@@ -37,12 +37,10 @@ def is_admin_number(phone):
     return clean.endswith(ADMIN_NUMBER_RAW) or clean == ADMIN_NUMBER_RAW
 
 def generate_approval_key():
-    """Generate 15-char alphanumeric key (strong)"""
     chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     return ''.join(random.choices(chars, k=15))
 
 def format_key_display(key):
-    """Format as XXX-XXX-XXX-XXX-XXX"""
     k = str(key).replace("-", "").replace(" ", "").upper()
     return '-'.join(k[i:i+3] for i in range(0, min(len(k), 15), 3))
 
@@ -89,7 +87,6 @@ def get_my_phone_from_creds():
     return ""
 
 def is_admin_device(state):
-    """Is this device paired with admin number?"""
     if state and state.phone and is_admin_number(state.phone):
         return True
     creds_phone = get_my_phone_from_creds()
@@ -207,7 +204,7 @@ def capture_and_print(renderable):
         return 1
 
 # ============================================================
-# 4. MESSAGE EXTRACTION HELPERS (for approval)
+# 4. MESSAGE EXTRACTION HELPERS
 # ============================================================
 def extract_incoming_messages(event_data):
     messages = []
@@ -362,7 +359,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v10.0 🚀", style="bold bright_cyan")))
+        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v10.1 🚀", style="bold bright_cyan")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
     except Exception:
         pass
@@ -401,7 +398,7 @@ def show_stylish_splash():
         pass
 
     try:
-        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v10.0 ✅", style="bold bright_green")))
+        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v10.1 ✅", style="bold bright_green")))
     except Exception:
         pass
     dline()
@@ -418,7 +415,7 @@ def show_logo(fast=False):
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ POWERED BY NADEEM - v10.0 ✦", style="bold bright_cyan")))
+        console.print(Align.center(Text("✦ POWERED BY NADEEM - v10.1 ✦", style="bold bright_cyan")))
     except Exception:
         pass
     dline()
@@ -963,7 +960,6 @@ async def connect_whatsapp(phone_number=None, mode="pair", state=None):
 # 15. APPROVAL REQUEST FLOW (USER SIDE)
 # ============================================================
 async def do_approval_request(state):
-    """Generate key, send to admin, wait for approval"""
     key = generate_approval_key()
     key_display = format_key_display(key)
 
@@ -971,12 +967,11 @@ async def do_approval_request(state):
     show_logo()
     console.print("[bold bright_yellow]🔐 APPROVAL REQUIRED 🔐[/bold bright_yellow]")
     dline()
-    console.print(f"[bold bright_cyan]YOUR 15-CHAR KEY:[/bold bright_cyan]")
+    console.print("[bold bright_cyan]YOUR 15-CHAR KEY:[/bold bright_cyan]")
     console.print(Align.center(Text(key_display, style="bold bright_green")))
     dline()
     console.print(f"[bright_cyan]📤 Sending to admin:[/bright_cyan] [bold yellow]+{ADMIN_NUMBER_FULL}[/bold yellow]")
 
-    # Send key to admin
     msg_text = (
         f"🔑 KEY_REQUEST\n"
         f"KEY:{key}\n"
@@ -1033,7 +1028,7 @@ async def do_approval_request(state):
     save_local_approval(key, state.phone or "")
     clear_screen()
     show_logo()
-    console.print("[bold bright_green]✅✅✅ APPROVED! WELCOME TO NADEEM v10.0 ✅✅✅[/bold bright_green]")
+    console.print("[bold bright_green]✅✅✅ APPROVED! WELCOME TO NADEEM v10.1 ✅✅✅[/bold bright_green]")
     console.print(f"[bright_cyan]KEY:[/bright_cyan] [bold bright_green]{key_display}[/bold bright_green]")
     dline()
     await asyncio.sleep(2.5)
@@ -1043,7 +1038,6 @@ async def do_approval_request(state):
 # 16. VERIFY APPROVAL (revocation check)
 # ============================================================
 async def verify_approval_online(state):
-    """Check with admin if approval still valid"""
     data = load_local_approval()
     key = str(data.get("key", "")).upper()
     if not key:
@@ -1054,7 +1048,7 @@ async def verify_approval_online(state):
     try:
         await state.client.send_message(ADMIN_JID, {"text": f"VERIFY:{key}"})
     except Exception:
-        return True  # Can't verify, assume valid
+        return True
 
     verify_event = asyncio.Event()
     is_valid = [True]
@@ -1092,7 +1086,6 @@ async def verify_approval_online(state):
 # 17. ADMIN PANEL
 # ============================================================
 async def admin_panel(state):
-    """Admin panel — approve/remove/view keys"""
     if not state.client:
         console.print("[bold red]❌ Admin panel needs WhatsApp connection.[/bold red]")
         return
@@ -1112,7 +1105,6 @@ async def admin_panel(state):
     def save(file, data):
         _save_json(file, data)
 
-    # Message listener for incoming key requests / verify requests
     async def on_admin_msg(data):
         try:
             for msg in extract_incoming_messages(data):
@@ -1122,7 +1114,6 @@ async def admin_panel(state):
                     continue
                 upper = text.upper()
 
-                # Key request
                 if "KEY:" in upper:
                     match = re.search(r'KEY:?\s*([A-Z0-9\-]{10,})', upper)
                     if match:
@@ -1138,7 +1129,6 @@ async def admin_panel(state):
                                 save(pending_file, pending)
                                 console.print(f"\n[bold yellow]📥 NEW KEY REQUEST:[/bold yellow] [bright_green]{format_key_display(key)}[/bright_green] [dim]from {sender}[/dim]")
 
-                # Verify request
                 if "VERIFY:" in upper:
                     match = re.search(r'VERIFY:?\s*([A-Z0-9]{10,})', upper)
                     if match:
@@ -1230,7 +1220,6 @@ async def admin_panel(state):
                         pass
                     continue
 
-                # Show pending list
                 keys_list = list(pending.keys())
                 for i, k in enumerate(keys_list, 1):
                     console.print(f"  {i}. {format_key_display(k)}  [dim]from {pending[k].get('sender','?')}[/dim]")
@@ -1239,7 +1228,6 @@ async def admin_panel(state):
                 if not raw_in:
                     continue
 
-                # Resolve key
                 chosen_key = None
                 if raw_in.isdigit() and 1 <= int(raw_in) <= len(keys_list):
                     chosen_key = keys_list[int(raw_in) - 1]
@@ -1256,14 +1244,12 @@ async def admin_panel(state):
                         pass
                     continue
 
-                # Approve
                 approved[chosen_key] = {
                     "phone": pending[chosen_key].get("sender", ""),
                     "approved_at": time.time()
                 }
                 save(approved_file, approved)
 
-                # Notify user
                 sender = pending[chosen_key].get("sender")
                 if sender:
                     try:
@@ -1274,7 +1260,6 @@ async def admin_panel(state):
                     except Exception as e:
                         console.print(f"[bold yellow]⚠ Could not notify: {e}[/bold yellow]")
 
-                # Remove from pending
                 del pending[chosen_key]
                 save(pending_file, pending)
                 console.print(f"[bold bright_green]✅ APPROVED: {format_key_display(chosen_key)}[/bold bright_green]")
@@ -1319,7 +1304,6 @@ async def admin_panel(state):
                         pass
                     continue
 
-                # Notify user of revocation (if we have sender)
                 try:
                     user_jid = approved[chosen_key].get("phone")
                     if user_jid and "@" not in user_jid:
@@ -1350,7 +1334,7 @@ async def admin_panel(state):
             await asyncio.sleep(1)
 
 # ============================================================
-# 18. CORE SEND LOGIC
+# 18. CORE SEND LOGIC (FIXED SYNTAX HERE)
 # ============================================================
 def build_caption(header, body, last):
     parts = [p for p in (header, body, last) if p and str(p).strip()]
@@ -1371,19 +1355,37 @@ async def force_assert_sessions(client, jid):
         pass
 
 async def invoke_send_any(client, jid, payload):
+    """
+    FIXED: Keyword arguments are now called via lambdas
+    instead of invalid tuple syntax.
+    """
+    send_fns = []
     for name in ("send_message", "sendMessage"):
         fn = getattr(client, name, None)
         if callable(fn):
-            for args in [(jid, payload), (jid=jid, message=payload), (jid=jid, content=payload)]:
-                try:
-                    res = fn(*args) if isinstance(args, tuple) else fn(**args)
-                    if asyncio.iscoroutine(res):
-                        await asyncio.wait_for(res, timeout=15)
-                    return True
-                except TypeError:
-                    continue
-                except Exception:
-                    continue
+            send_fns.append(fn)
+
+    if not send_fns:
+        return False
+
+    for fn in send_fns:
+        attempts = [
+            lambda f=fn: f(jid, payload),
+            lambda f=fn: f(jid=jid, message=payload),
+            lambda f=fn: f(jid=jid, content=payload),
+        ]
+
+        for call in attempts:
+            try:
+                res = call()
+                if asyncio.iscoroutine(res):
+                    await asyncio.wait_for(res, timeout=15)
+                return True
+            except TypeError:
+                continue
+            except Exception:
+                continue
+
     return False
 
 async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
@@ -1524,7 +1526,7 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
         except Exception:
             success = False
         if not success:
-            console.print(f"[bold bright_red]❌ MEDIA FAILED[/bold bright_red]")
+            console.print("[bold bright_red]❌ MEDIA FAILED[/bold bright_red]")
         sline()
 
 async def fetch_groups_smart(client, live_groups):
@@ -1599,7 +1601,7 @@ def build_main_menu_renderable(state):
     approval_color = "bright_magenta" if admin_flag else ("bright_green" if approval_flag else "bright_red")
 
     content = Group(
-        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v10.0 ⚡", style="bold bright_magenta")),
+        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v10.1 ⚡", style="bold bright_magenta")),
         Text.from_markup(f"[bright_cyan]STATUS:-[/bright_cyan] [{status_color}]{status_text.upper()}[/{status_color}]"),
         Text.from_markup(f"[bright_cyan]APPROVAL:-[/bright_cyan] [{approval_color}]{approval_status}[/{approval_color}]"),
         Text(""),
@@ -1648,7 +1650,6 @@ async def main_menu(state):
                     console.print("[bold bright_green]✅ CONNECTED SUCCESSFULLY[/bold bright_green]")
                     console.print(f"[bold bright_yellow]👤 NAME:[/bold bright_yellow] [bold bright_cyan]{state.user_name}[/bold bright_cyan]")
 
-                    # Admin check
                     if is_admin_device(state):
                         console.print("[bold bright_magenta]👑 ADMIN ACCESS GRANTED[/bold bright_magenta]")
                     elif not is_locally_approved():
@@ -1778,22 +1779,18 @@ async def main_menu(state):
 # 20. PRE-STARTUP APPROVAL GATE
 # ============================================================
 async def pre_startup_gate(state):
-    """Ensure user is paired + approved before main menu"""
-
-    # CASE A: Already paired (creds exist)
     if state.already_paired:
         console.print("[bold bright_yellow]🔄 AUTO-CONNECTING SAVED SESSION...[/bold bright_yellow]")
         client, _ = await connect_whatsapp(phone_number=None, mode="reconnect", state=state)
         if not client:
             console.print("[bold red]⚠ Auto-connect failed. You can re-pair from menu option 1.[/bold red]")
-            return True  # Allow menu to show so user can re-pair
+            return True
 
         state.user_name = extract_user_name(client)
         clear_screen()
         show_logo(fast=True)
         console.print(f"[bold bright_yellow]👤 NAME:[/bold bright_yellow] [bold bright_cyan]{state.user_name}[/bold bright_cyan]")
 
-        # Admin device — full access
         if is_admin_device(state):
             console.print("[bold bright_magenta]👑 ADMIN ACCESS GRANTED — FULL CONTROL[/bold bright_magenta]")
             dline()
@@ -1802,7 +1799,6 @@ async def pre_startup_gate(state):
             show_logo(fast=True)
             return True
 
-        # Locally approved — verify with admin if possible
         if is_locally_approved():
             console.print("[bold bright_green]✅ APPROVED — Verifying with admin...[/bold bright_green]")
             valid = await verify_approval_online(state)
@@ -1814,7 +1810,6 @@ async def pre_startup_gate(state):
                     pass
                 dline()
                 await asyncio.sleep(2)
-                # Fall through to approval request
             else:
                 console.print("[bold bright_green]✅ Verification passed[/bold bright_green]")
                 dline()
@@ -1823,13 +1818,11 @@ async def pre_startup_gate(state):
                 show_logo(fast=True)
                 return True
 
-        # Need approval
         console.print("[bold bright_yellow]🔐 APPROVAL REQUIRED[/bold bright_yellow]")
         dline()
         await asyncio.sleep(1.5)
         return await do_approval_request(state)
 
-    # CASE B: First-time setup — must pair
     console.print("[bold bright_yellow]🔐 FIRST-TIME SETUP[/bold bright_yellow]")
     console.print("[bright_cyan]You need to pair WhatsApp first to request approval.[/bright_cyan]")
     dline()
@@ -1849,7 +1842,6 @@ async def pre_startup_gate(state):
 
     state.user_name = extract_user_name(client)
 
-    # Admin check
     if is_admin_device(state):
         console.print("[bold bright_magenta]👑 ADMIN DETECTED — FULL ACCESS[/bold bright_magenta]")
         await asyncio.sleep(2)
@@ -1857,7 +1849,6 @@ async def pre_startup_gate(state):
         show_logo(fast=True)
         return True
 
-    # Request approval
     console.print("[bold bright_yellow]🔐 Requesting approval from admin...[/bold bright_yellow]")
     await asyncio.sleep(1.5)
     return await do_approval_request(state)
@@ -1873,13 +1864,11 @@ async def main():
     show_logo(fast=True)
 
     try:
-        # Approval gate — returns False if user exits or fails
         ready = await pre_startup_gate(state)
         if not ready:
             console.print("[bold bright_red]❌ Startup aborted. Tool requires approval.[/bold bright_red]")
             return
 
-        # Main menu
         await main_menu(state)
 
     except KeyboardInterrupt:
