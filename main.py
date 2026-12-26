@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.9
-UPDATES:
-  ✅ REAL @ALL GREEN HIGHLIGHT & NOTIFICATION (contextInfo.nonJidMentions=1 + mentionedJid)
-  ✅ FALLBACK TAG-ALL (INDIVIDUAL MENTIONS) IF NATIVE FAILS
-  ✅ AUTO CLEAN SPACES/SYMBOLS IN NUMBERS (_ / - , space)
-  ✅ REAL WHATSAPP USER NAME IN STATUS
-  ✅ DECORATIVE LINE ABOVE TITLE
-  ✅ BLOCKED NUMBER FORCE-SEND
+NADEEM WHATSAPP PAIRING & BULK SENDER — ULTIMATE EDITION v9.8
+FIX: Native @all mention (green highlight) using mentionAll: True
 """
 
 import subprocess, sys, os, time, asyncio, mimetypes, shutil, random, uuid, inspect, re, json
@@ -199,7 +193,7 @@ def show_stylish_splash():
     print()
     try:
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.9 🚀", style="bold bright_cyan")))
+        console.print(Align.center(Text("🚀 INITIALIZING NADEEM ULTRA ENGINE v9.8 🚀", style="bold bright_cyan")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
     except Exception:
         pass
@@ -215,7 +209,7 @@ def show_stylish_splash():
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ NATIVE @ALL GREEN HIGHLIGHT + MULTI-MENTION + BYPASS ✦", style="bold bright_yellow")))
+        console.print(Align.center(Text("✦ NATIVE @ALL + MULTI-MENTION + BLOCKED BYPASS ✦", style="bold bright_yellow")))
     except Exception:
         pass
     dline()
@@ -238,7 +232,7 @@ def show_stylish_splash():
         pass
 
     try:
-        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.9 ✅", style="bold bright_green")))
+        console.print(Align.center(Text("✅ SPLASH LOADED — WELCOME TO NADEEM v9.8 ✅", style="bold bright_green")))
     except Exception:
         pass
     dline()
@@ -255,7 +249,7 @@ def show_logo(fast=False):
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
         console.print(Align.center(Text("⚡ WHATSAPP PAIRING & BULK SENDER ⚡", style="bold bright_magenta")))
         console.print(Align.center(Text("✦ ═══════════════════════════════════════════ ✦", style="bold bright_magenta")))
-        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.9 ✦", style="bold bright_cyan")))
+        console.print(Align.center(Text("✦ POWERED BY NADEEM - ULTIMATE EDITION v9.8 ✦", style="bold bright_cyan")))
     except Exception:
         pass
     dline()
@@ -1018,7 +1012,7 @@ async def fetch_groups_smart(client, live_groups):
     return list(groups.values())
 
 # ============================================================
-# 13. CORE SEND + BLOCKED BYPASS + REAL @ALL GREEN MENTION FIX
+# 13. CORE SEND + BLOCKED BYPASS + REAL MENTION FIX
 # ============================================================
 def build_caption(header, body, last):
     parts = [p for p in (header, body, last) if p and str(p).strip()]
@@ -1107,93 +1101,18 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
     await force_assert_sessions(client, jid)
     await asyncio.sleep(0.25)
 
-    self_jid = get_self_jid(client)
     participant_jids = group_participants or []
     if mention_all and not participant_jids:
         participant_jids = await fetch_group_participants(client, jid)
 
-    # Extract valid phone JIDs for @all contextInfo (to ensure green highlight & notifications)
-    valid_phone_jids = []
-    for p in participant_jids:
-        p_str = str(p).strip()
-        if "@s.whatsapp.net" in p_str or "@c.us" in p_str:
-            num = p_str.split("@")[0].split(":")[0]
-            if num.isdigit() and len(num) >= 10:
-                if self_jid and num == self_jid:
-                    continue
-                valid_phone_jids.append(f"{num}@s.whatsapp.net")
-
-    if mention_all:
-        # Build contextInfo with nonJidMentions=1 (native @all) AND mentionedJid (for green clickable tag)
-        context_info = {
-            "nonJidMentions": 1,
-            "mentionedJid": valid_phone_jids if valid_phone_jids else []
-        }
-
-        # Primary payload: extendedTextMessage with contextInfo
-        payload = {
-            "extendedTextMessage": {
-                "text": full_text,
-                "contextInfo": context_info
-            },
-            "mention_all": True
-        }
-
-        if media_path and media_type and os.path.isfile(media_path):
-            try:
-                with open(media_path, "rb") as f:
-                    data = f.read()
-            except Exception:
-                return False
-            payload = {media_type: data}
-            if media_type != "audio" and full_text:
-                payload["caption"] = full_text
-            payload["contextInfo"] = context_info
-            if media_type == "document":
-                payload["fileName"] = os.path.basename(media_path)
-                payload["mimetype"] = mime or "application/octet-stream"
-            elif mime:
-                payload["mimetype"] = mime
-
-        if await invoke_send_any(client, jid, payload):
-            return True
-
-        # Fallback: flat text payload with contextInfo
-        payload_flat = {
-            "text": full_text,
-            "contextInfo": context_info,
-            "mention_all": True
-        }
-        if await invoke_send_any(client, jid, payload_flat):
-            return True
-
-        # Fallback: Tag-All individual mentions if native fails
-        if valid_phone_jids:
-            prefixes = [f"@{j.split('@')[0]}" for j in valid_phone_jids]
-            tagged_text = " ".join(prefixes) + " " + full_text
-            payload_tag = {
-                "text": tagged_text,
-                "mentions": valid_phone_jids,
-                "contextInfo": {"mentionedJid": valid_phone_jids}
-            }
-            if await invoke_send_any(client, jid, payload_tag):
-                return True
-
-        # Last resort plain text
-        return await invoke_send_any(client, jid, {"text": full_text})
-
-    # Specific mentions or no mention
-    payload = {"text": full_text}
-    if mentions:
-        payload["mentions"] = mentions
-        payload["contextInfo"] = {"mentionedJid": mentions}
-
+    # ---------- MEDIA ----------
     if media_path and media_type and os.path.isfile(media_path):
         try:
             with open(media_path, "rb") as f:
                 data = f.read()
         except Exception:
             return False
+
         payload = {media_type: data}
         if media_type != "audio" and full_text:
             payload["caption"] = full_text
@@ -1202,16 +1121,29 @@ async def send_message_raw(client, jid, full_text, media_path, media_type, mime,
             payload["mimetype"] = mime or "application/octet-stream"
         elif mime:
             payload["mimetype"] = mime
+
+        # FIX: Native @all mention for WhatsApp (green highlight)
+        if mention_all:
+            payload["mentionAll"] = True  # Baileys/PyLeys native flag
         if mentions:
             payload["mentions"] = mentions
-            payload["contextInfo"] = {"mentionedJid": mentions}
 
-    for attempt in range(4):
         if await invoke_send_any(client, jid, payload):
-            if media_type == "audio" and full_text:
-                await invoke_send_any(client, jid, {"text": full_text})
             return True
-        await asyncio.sleep(1.0)
+        return False
+
+    # ---------- TEXT ----------
+    payload = {"text": full_text}
+
+    # FIX: Native @all mention for WhatsApp (green highlight)
+    # Using "mentionAll" (camelCase) instead of "mention_all" to match Baileys protocol
+    if mention_all:
+        payload["mentionAll"] = True  # Baileys/PyLeys native flag
+    if mentions:
+        payload["mentions"] = mentions
+
+    if await invoke_send_any(client, jid, payload):
+        return True
     return False
 
 # ============================================================
@@ -1242,6 +1174,7 @@ async def send_payload_once(client, jid, target_name, header, payload, last, spe
         mention_prefix = " ".join(prefixes)
     elif mention_type == "all":
         mention_all = True
+        # FIX: Ensure "@all" is in the text for native mention visibility
         mention_prefix = "@all "
         if not participant_jids:
             participant_jids = await fetch_group_participants(client, jid)
@@ -1360,7 +1293,7 @@ def build_main_menu_renderable(state):
     )
 
     content = Group(
-        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.9 ⚡", style="bold bright_magenta")),
+        Align.center(Text("⚡ NADEEM WHATSAPP SENDER v9.8 ⚡", style="bold bright_magenta")),
         Text.from_markup(f"[bright_cyan]STATUS:-[/bright_cyan] [{status_color}]{status_text.upper()}[/{status_color}]"),
         Text(""),
         tbl,
