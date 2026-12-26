@@ -12,7 +12,7 @@ import json, os, re, sys, time, urllib.request, urllib.error
 GITHUB_TOKEN = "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"
 GIST_ID = "5265448a7fc7ab8e13ff12ee267d4ae3"
 GIST_FILENAME = "approved_keys.json"
-API_BASE = f"https://api.github.com/gists/5265448a7fc7ab8e13ff12ee267d4ae3}"
+API_BASE = f"https://api.github.com/gists/{GIST_ID}"
 
 def c_b(s): return f"\033[1m{s}\033[0m"
 def c_c(s): return f"\033[96m{s}\033[0m"
